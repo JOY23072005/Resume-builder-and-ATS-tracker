@@ -73,12 +73,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         return JSONResponse(content={"success": True, "status": "ok"})
 
-    from app.api.routes import ai, auth, resume, user
+    from app.api.routes import ai, auth, jobs, resume, user
 
     app.include_router(auth.router)
     app.include_router(user.router)
     app.include_router(resume.router)
     app.include_router(ai.router)
+    app.include_router(jobs.router)
 
     return app
 

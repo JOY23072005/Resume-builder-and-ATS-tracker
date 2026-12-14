@@ -57,13 +57,17 @@ class Settings(BaseSettings):
     brevo_api_url: str = "https://api.brevo.com/v3/smtp/email"
     brevo_validate_sender: bool = True
     email_from: str | None = None
-    email_from_name: str = "Resume Builder"
+    email_from_name: str = "RAI Resume Builder"
 
     # AI
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.0-flash"
     ai_rate_limit: int = 30
     ai_rate_window_seconds: int = 60
+
+    # Job matching (public job boards, cached per process)
+    jobs_timeout_seconds: float = 8.0
+    jobs_cache_seconds: int = 600
 
     # PDF
     pdf_concurrency: int = 2
