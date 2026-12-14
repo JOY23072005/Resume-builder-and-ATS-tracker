@@ -181,6 +181,25 @@ async def test_sender_checks_include_the_api_key_header(monkeypatch):
     assert all(key == "xkeysib-test-key" for _, key in seen)
 
 
+async def test_send_email_accepts_a_plain_text_alternative(monkeypatch):
+    captured: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["payload"] = json.loads(request.content)
+        return httpx.Response(201, json={"messageId": "<test@brevo>"})
+
+    install_client(monkeypatch, handler)
+    await email_service.send_email(
+        "to@example.com",
+        "Subject",
+        "<p>Hi</p>",
+        configured_settings(),
+        "Hi",
+    )
+
+    assert captured["payload"]["textContent"] == "Hi"
+
+
 async def test_send_email_wraps_network_errors(monkeypatch):
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connection refused", request=request)

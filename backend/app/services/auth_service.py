@@ -21,7 +21,7 @@ from app.schemas.auth import (
     SignupRequest,
     VerifyEmailRequest,
 )
-from app.services import email_service, google_service
+from app.services import email_service, email_templates, google_service
 
 logger = logging.getLogger(__name__)
 
@@ -90,10 +90,11 @@ async def _deliver_otp(
     subject: str,
     html: str,
     settings: Settings,
+    text: str | None = None,
 ) -> None:
     """Send the OTP email; remove the OTP row if delivery fails."""
     try:
-        await email_service.send_email(email, subject, html, settings)
+        await email_service.send_email(email, subject, html, settings, text)
     except email_service.EmailDeliveryError:
         await _discard_otp(session, otp)
         raise HTTPException(status_code=502, detail=EMAIL_DELIVERY_FAILED) from None
@@ -136,13 +137,20 @@ async def signup(session: AsyncSession, payload: SignupRequest) -> User:
 async def send_verification_otp(session: AsyncSession, email: str, settings: Settings) -> None:
     user = await _require_user_by_email(session, email)
     otp = await _create_otp(session, user.id, EMAIL_VERIFICATION, settings)
+    content = email_templates.verification_email(
+        name=user.name,
+        code=otp.otp,
+        expires_in_minutes=settings.otp_expiry_minutes,
+        client_url=settings.client_url,
+    )
     await _deliver_otp(
         session,
         otp,
         email,
-        "Email Verification",
-        f"<h2>Your OTP is {otp.otp}</h2>",
+        content.subject,
+        content.html,
         settings,
+        content.text,
     )
 
 
@@ -184,13 +192,20 @@ async def login(session: AsyncSession, payload: LoginRequest) -> User:
 async def forgot_password(session: AsyncSession, email: str, settings: Settings) -> None:
     user = await _require_user_by_email(session, email)
     otp = await _create_otp(session, user.id, PASSWORD_RESET, settings)
+    content = email_templates.password_reset_email(
+        name=user.name,
+        code=otp.otp,
+        expires_in_minutes=settings.otp_expiry_minutes,
+        client_url=settings.client_url,
+    )
     await _deliver_otp(
         session,
         otp,
         email,
-        "Password Reset",
-        f"<h2>Your reset OTP is {otp.otp}</h2>",
+        content.subject,
+        content.html,
         settings,
+        content.text,
     )
 
 

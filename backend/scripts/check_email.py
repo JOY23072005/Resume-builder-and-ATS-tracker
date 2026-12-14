@@ -21,7 +21,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import httpx  # noqa: E402
 
 from app.core.config import Settings, get_settings  # noqa: E402
-from app.services import email_service  # noqa: E402
+from app.services import email_service, email_templates  # noqa: E402
 
 BREVO_ACCOUNT_URL = "https://api.brevo.com/v3/account"
 
@@ -88,11 +88,15 @@ async def send_test(settings: Settings) -> int:
         print("BREVO_API_KEY and EMAIL_FROM must both be configured.")
         return 1
     try:
+        content = email_templates.test_email(
+            name="there", client_url=settings.client_url
+        )
         await email_service.send_email(
             settings.email_from,
-            "Resume Builder email check",
-            "<p>Your Brevo configuration is working.</p>",
+            content.subject,
+            content.html,
             settings,
+            content.text,
         )
     except email_service.EmailDeliveryError as exc:
         print(f"send_failed: {exc}")

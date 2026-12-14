@@ -143,7 +143,13 @@ def _provider_error(response: httpx.Response) -> str:
     return response.text[:200]
 
 
-async def send_email(to: str, subject: str, html: str, settings: Settings) -> None:
+async def send_email(
+    to: str,
+    subject: str,
+    html: str,
+    settings: Settings,
+    text: str | None = None,
+) -> None:
     """Send an HTML email through Brevo. When not configured, log and skip (dev)."""
     if not settings.brevo_api_key or not settings.email_from:
         logger.warning(
@@ -162,6 +168,8 @@ async def send_email(to: str, subject: str, html: str, settings: Settings) -> No
         "subject": subject,
         "htmlContent": html,
     }
+    if text:
+        payload["textContent"] = text
     headers = {**_headers(settings), "content-type": "application/json"}
 
     try:

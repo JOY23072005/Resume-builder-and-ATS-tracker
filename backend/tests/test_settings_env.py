@@ -34,5 +34,5 @@ def test_optional_email_settings_have_defaults(monkeypatch):
 
     settings = Settings(_env_file=None)
 
-    assert settings.email_from_name == "Resume Builder"
+    assert settings.email_from_name == "RAI Resume Builder"
     assert settings.brevo_api_url == "https://api.brevo.com/v3/smtp/email"
