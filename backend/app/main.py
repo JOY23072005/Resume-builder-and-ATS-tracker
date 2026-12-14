@@ -1,16 +1,20 @@
 """FastAPI application factory."""
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.core.config import Settings, get_settings
 from app.core.db import Database
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.rate_limit import SlidingWindowRateLimiter
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -53,10 +57,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"message": "API Running"}
 
     @app.get("/health")
-    async def health() -> dict[str, object]:
-        async with database.engine.connect() as connection:
-            await connection.exec_driver_sql("SELECT 1")
-        return {"success": True, "status": "ok"}
+    async def health() -> JSONResponse:
+        try:
+            async with database.engine.connect() as connection:
+                await connection.exec_driver_sql("SELECT 1")
+        except Exception as exc:
+            logger.error("Database health check failed: %s", type(exc).__name__)
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "success": False,
+                    "status": "error",
+                    "message": "Database unavailable",
+                },
+            )
+        return JSONResponse(content={"success": True, "status": "ok"})
 
     from app.api.routes import ai, auth, resume, user
 

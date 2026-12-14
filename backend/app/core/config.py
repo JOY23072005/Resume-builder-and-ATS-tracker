@@ -1,13 +1,24 @@
 """Application settings loaded from environment variables."""
 
 from functools import lru_cache
+from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CA_PATH = BACKEND_ROOT / "certs" / "ca.pem"
+
+INSECURE_JWT_SECRETS = {
+    "",
+    "change-me-in-production",
+    "change-me-to-a-long-random-string",
+}
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(BACKEND_ROOT / ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -16,12 +27,24 @@ class Settings(BaseSettings):
     # Application
     env: str = "development"
     client_url: str = "http://localhost:5173"
-    auto_create_tables: bool = True
+    auto_create_tables: bool = False
 
     # Database
-    database_url: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/resume_builder"
-    db_ssl: bool = False
-    db_ca_path: str | None = None
+    # Either DATABASE_URL (takes precedence) or the discrete DB_* values used by
+    # the original Node backend. Plain postgres:// URLs are normalised for asyncpg.
+    database_url: str | None = None
+    db_host: str | None = None
+    db_port: int = 5432
+    db_user: str | None = None
+    db_password: str | None = None
+    db_name: str | None = None
+    # None = auto (TLS for remote hosts), True = always, False = never.
+    db_ssl: bool | None = None
+    db_ca_path: str = str(DEFAULT_CA_PATH)
+    db_pool_size: int = 5
+    db_max_overflow: int = 5
+    db_pool_timeout: int = 30
+    db_pool_recycle: int = 1800
 
     # Auth
     jwt_secret: str = "change-me-in-production"
@@ -53,6 +76,14 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.env.lower() == "production"
+
+    @model_validator(mode="after")
+    def _require_strong_production_secret(self) -> "Settings":
+        if self.is_production and self.jwt_secret.strip() in INSECURE_JWT_SECRETS:
+            raise ValueError(
+                "JWT_SECRET must be set to a strong random value when ENV=production"
+            )
+        return self
 
 
 @lru_cache
