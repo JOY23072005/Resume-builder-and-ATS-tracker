@@ -9,24 +9,32 @@ from app.core.config import Settings
 from app.models.base import Base
 
 
+def normalize_database_url(url: str) -> str:
+    """Accept plain postgres:// URLs (as used by the Node backend) and use asyncpg."""
+    if url.startswith("postgres://"):
+        return "postgresql+asyncpg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+asyncpg://" + url[len("postgresql://") :]
+    return url
+
+
 class Database:
     """Owns the async engine and session factory for one application instance."""
 
     def __init__(self, settings: Settings) -> None:
+        database_url = normalize_database_url(settings.database_url)
         engine_kwargs: dict[str, Any] = {"echo": False, "pool_pre_ping": True}
         connect_args: dict[str, Any] = {}
 
-        if settings.database_url.startswith("sqlite"):
+        if database_url.startswith("sqlite"):
             connect_args["check_same_thread"] = False
         elif settings.db_ssl:
-            connect_args["ssl"] = "require"
-            if settings.db_ca_path:
-                connect_args["ssl"] = settings.db_ca_path
+            connect_args["ssl"] = settings.db_ca_path or "require"
 
         if connect_args:
             engine_kwargs["connect_args"] = connect_args
 
-        self.engine: AsyncEngine = create_async_engine(settings.database_url, **engine_kwargs)
+        self.engine: AsyncEngine = create_async_engine(database_url, **engine_kwargs)
         self.session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
             self.engine, expire_on_commit=False
         )
