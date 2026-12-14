@@ -1,0 +1,119 @@
+{# Shared resume section macros. Keep markup table-based so both WeasyPrint and xhtml2pdf render it. #}
+
+{% macro separator(ns) -%}
+  {%- if not ns.first %}<span class="divider"> | </span>{% endif -%}
+  {%- set ns.first = false -%}
+{%- endmacro %}
+
+{% macro contact_links(basics) -%}
+  {%- set ns = namespace(first=true) -%}
+  {%- if basics.email -%}
+    {{ separator(ns) }}<a href="mailto:{{ basics.email|e }}">{{ basics.email|e }}</a>
+  {%- endif -%}
+  {%- if basics.phone -%}
+    {{ separator(ns) }}<a href="tel:{{ basics.phone|e }}">{{ basics.phone|e }}</a>
+  {%- endif -%}
+  {%- for link in (basics.links or []) if link.url -%}
+    {{ separator(ns) }}<a href="{{ link.url|safe_url|e }}">{{ (link.label or link.url)|e }}</a>
+  {%- endfor -%}
+{%- endmacro %}
+
+{% macro contact_block(basics) -%}
+<div class="contact">{{ contact_links(basics) }}</div>
+{%- endmacro %}
+
+{% macro render_section(title, content) -%}
+  {%- if content and content|trim -%}
+<section>
+  <h2>{{ title|e }}</h2>
+  {{ content }}
+</section>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro render_bullets(points) -%}
+  {%- if points -%}
+<ul>
+    {%- for point in points if point %}
+  <li>{{ point|e }}</li>
+    {%- endfor %}
+</ul>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro render_experience(experience) -%}
+  {%- for exp in experience if exp -%}
+<div class="entry">
+  <table class="entry-header">
+    <tr>
+      <td class="entry-title">{{ exp.position|e }}{% if exp.company %} - {{ exp.company|e }}{% endif %}</td>
+      {%- if exp.startDate or exp.endDate %}
+      <td class="entry-date">{{ exp.startDate|format_date }} - {{ (exp.endDate|format_date) if exp.endDate else "Present" }}</td>
+      {%- endif %}
+    </tr>
+  </table>
+  {{ render_bullets(exp.points or []) }}
+</div>
+  {%- endfor -%}
+{%- endmacro %}
+
+{% macro render_education(education) -%}
+  {%- for edu in education if edu -%}
+<div class="entry">
+  <table class="entry-header">
+    <tr>
+      <td class="entry-title">{{ edu.degree|e }}{% if edu.college %} - {{ edu.college|e }}{% endif %}</td>
+      {%- if edu.startDate or edu.endDate %}
+      <td class="entry-date">{{ edu.startDate|format_date }} - {{ (edu.endDate|format_date) if edu.endDate else "Present" }}</td>
+      {%- endif %}
+    </tr>
+  </table>
+  {%- if edu.scoreType and edu.score %}
+  <p class="entry-sub">{{ edu.scoreType|e }}: {{ edu.score|e }}</p>
+  {%- endif %}
+</div>
+  {%- endfor -%}
+{%- endmacro %}
+
+{% macro render_projects(projects) -%}
+  {%- for proj in projects if proj -%}
+<div class="entry">
+  <table class="entry-header">
+    <tr>
+      <td class="entry-title">{{ proj.title|e }}</td>
+      {%- if proj.startDate or proj.endDate %}
+      <td class="entry-date">{{ proj.startDate|format_date }} - {{ (proj.endDate|format_date) if proj.endDate else "Present" }}</td>
+      {%- endif %}
+    </tr>
+  </table>
+  {%- if proj.techStack %}
+  <p class="entry-sub">{{ proj.techStack|e }}</p>
+  {%- endif %}
+  {{ render_bullets(proj.points or []) }}
+</div>
+  {%- endfor -%}
+{%- endmacro %}
+
+{% macro render_achievements(achievements) -%}
+  {%- if achievements -%}
+<ul>
+    {%- for item in achievements if item and item.title %}
+  <li>{{ item.title|e }}</li>
+    {%- endfor %}
+</ul>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro render_skills(skills, variant="inline") -%}
+  {%- if skills -%}
+    {%- if variant == "chips" -%}
+<div class="skills-chips">
+      {%- for skill in skills if skill %}
+  <span class="chip">{{ skill|e }}</span>
+      {%- endfor %}
+</div>
+    {%- else -%}
+<p class="skills-line">{% for skill in skills if skill %}{{ skill|e }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {%- endif -%}
+  {%- endif -%}
+{%- endmacro %}
