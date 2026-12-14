@@ -1,7 +1,8 @@
-import pytest
-from fastapi.testclient import TestClient
+from datetime import datetime
 
-from app.services import auth_service
+import pytest
+
+from app.services import auth_service, resume_service
 
 CREDENTIALS = {"email": "owner@example.com", "password": "secret123"}
 
@@ -80,6 +81,44 @@ def test_get_update_and_delete_resume(client):
     assert client.delete(f"/resume/{resume['id']}").status_code == 200
     assert client.get(f"/resume/{resume['id']}").status_code == 404
     assert client.get("/resume").json()["resumes"] == []
+
+
+def test_new_resume_uses_default_section_order(client):
+    authenticate(client)
+    resume = create_resume(client)
+
+    detail = client.get(f"/resume/{resume['id']}").json()["resume"]
+    assert detail["section_order"] == [
+        {"id": "experience", "visible": True},
+        {"id": "projects", "visible": True},
+        {"id": "education", "visible": True},
+        {"id": "skills", "visible": True},
+        {"id": "achievements", "visible": True},
+    ]
+
+
+def test_content_only_update_bumps_updated_at(client, monkeypatch):
+    authenticate(client)
+    resume = create_resume(client)
+    before = client.get("/resume").json()["resumes"][0]["updated_at"]
+
+    monkeypatch.setattr(
+        resume_service, "utcnow", lambda: datetime(2099, 1, 2, 3, 4, 5)
+    )
+    response = client.put(
+        f"/resume/{resume['id']}",
+        json={
+            "title": resume["title"],
+            "template": "classic",
+            "density": "comfortable",
+            "basics": {"name": "Changed"},
+        },
+    )
+    assert response.status_code == 200
+
+    after = client.get("/resume").json()["resumes"][0]["updated_at"]
+    assert after != before
+    assert after.startswith("2099-01-02T03:04:05")
 
 
 def test_public_resume_toggle(client):

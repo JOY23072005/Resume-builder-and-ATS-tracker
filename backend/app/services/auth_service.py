@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.security import generate_otp, hash_password, verify_password
+from app.core.time import utcnow
 from app.models.otp import OtpCode
 from app.models.user import User
 from app.schemas.auth import (
@@ -32,13 +33,13 @@ class AuthResult:
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return utcnow()
 
 
 def _is_expired(expires_at: datetime) -> bool:
-    # SQLite returns naive timestamps even for timezone-aware columns.
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    # Columns are `timestamp without time zone` storing UTC.
+    if expires_at.tzinfo is not None:
+        expires_at = expires_at.astimezone(timezone.utc).replace(tzinfo=None)
     return expires_at <= _now()
 
 

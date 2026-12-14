@@ -34,17 +34,17 @@ class ResumeSummary(BaseModel):
     id: uuid.UUID
     title: str
     template: str
-    updated_at: datetime
+    updated_at: datetime | None = None
 
 
 class ResumeRecord(ResumeSummary):
     model_config = ConfigDict(from_attributes=True)
 
-    user_id: uuid.UUID
-    slug: str
+    user_id: uuid.UUID | None = None
+    slug: str | None = None
     density: str
     is_public: bool
-    created_at: datetime
+    created_at: datetime | None = None
 
 
 class ResumeDetail(BaseModel):

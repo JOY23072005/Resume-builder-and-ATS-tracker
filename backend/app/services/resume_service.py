@@ -2,13 +2,15 @@
 
 import time
 import uuid
+from typing import Any
 
 from fastapi import HTTPException
 from slugify import slugify
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.resume import Resume, ResumeData
+from app.core.time import utcnow
+from app.models.resume import Resume, ResumeData, default_section_order
 from app.schemas.resume import ResumeDetail, ResumeUpdateRequest
 
 DATA_FIELDS = (
@@ -22,7 +24,9 @@ DATA_FIELDS = (
 )
 
 
-def _empty_data() -> dict:
+def _empty_data() -> dict[str, Any]:
+    # Mirrors the database defaults, including the 5 visible sections the React
+    # sidebar expects for a brand-new resume.
     return {
         "basics": {},
         "education": [],
@@ -30,8 +34,18 @@ def _empty_data() -> dict:
         "projects": [],
         "skills": [],
         "achievements": [],
-        "section_order": [],
+        "section_order": default_section_order(),
     }
+
+
+def _data_from(data: ResumeData | None) -> dict[str, Any]:
+    values = _empty_data()
+    if data is not None:
+        for field in DATA_FIELDS:
+            value = getattr(data, field)
+            if value is not None:
+                values[field] = value
+    return values
 
 
 def _make_slug(title: str) -> str:
@@ -40,16 +54,12 @@ def _make_slug(title: str) -> str:
 
 
 def _detail_from(resume: Resume, data: ResumeData | None) -> ResumeDetail:
-    values = _empty_data()
-    if data is not None:
-        for field in DATA_FIELDS:
-            values[field] = getattr(data, field)
     return ResumeDetail(
         id=resume.id,
         title=resume.title,
-        template=resume.template,
-        density=resume.density,
-        **values,
+        template=resume.template or "classic",
+        density=resume.density or "comfortable",
+        **_data_from(data),
     )
 
 
@@ -116,6 +126,8 @@ async def update_resume(
     resume.title = payload.title
     resume.template = payload.template
     resume.density = payload.density
+    # Old Node always bumped updated_at on save, even for content-only edits.
+    resume.updated_at = utcnow()
 
     data = await session.get(ResumeData, resume.id)
     if data is None:
@@ -152,14 +164,4 @@ async def get_public_resume(session: AsyncSession, slug: str) -> dict | None:
     if row is None:
         return None
     resume, data = row
-    public = {
-        "title": resume.title,
-        "basics": data.basics,
-        "education": data.education,
-        "experience": data.experience,
-        "projects": data.projects,
-        "skills": data.skills,
-        "achievements": data.achievements,
-        "section_order": data.section_order,
-    }
-    return public
+    return {"title": resume.title, **_data_from(data)}

@@ -2,29 +2,56 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Uuid, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, Uuid, false, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, JSONType
+
+# Matches the default stored on resume_data.section_order in the live database.
+DEFAULT_SECTION_ORDER: list[dict[str, object]] = [
+    {"id": "experience", "visible": True},
+    {"id": "projects", "visible": True},
+    {"id": "education", "visible": True},
+    {"id": "skills", "visible": True},
+    {"id": "achievements", "visible": True},
+]
+
+_SECTION_ORDER_SQL = (
+    "'[{\"id\": \"experience\", \"visible\": true}, "
+    "{\"id\": \"projects\", \"visible\": true}, "
+    "{\"id\": \"education\", \"visible\": true}, "
+    "{\"id\": \"skills\", \"visible\": true}, "
+    "{\"id\": \"achievements\", \"visible\": true}]'"
+)
+
+
+def default_section_order() -> list[dict[str, object]]:
+    return [dict(item) for item in DEFAULT_SECTION_ORDER]
 
 
 class Resume(Base):
     __tablename__ = "resumes"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )
-    title: Mapped[str] = mapped_column(String(255), nullable=False)
-    slug: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
-    template: Mapped[str] = mapped_column(String(50), nullable=False, default="classic")
-    density: Mapped[str] = mapped_column(String(50), nullable=False, default="comfortable")
-    is_public: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    slug: Mapped[str | None] = mapped_column(Text, unique=True, nullable=True)
+    template: Mapped[str | None] = mapped_column(
+        Text, nullable=True, default="classic", server_default=text("'classic'")
     )
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    density: Mapped[str | None] = mapped_column(
+        String(20), nullable=True, default="comfortable", server_default=text("'comfortable'")
+    )
+    is_public: Mapped[bool | None] = mapped_column(
+        Boolean, nullable=True, default=False, server_default=false()
+    )
+    created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(), nullable=True, server_default=func.now()
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(), nullable=True, server_default=func.now(), onupdate=func.now()
     )
 
     user = relationship("User", back_populates="resumes")
@@ -43,12 +70,29 @@ class ResumeData(Base):
     resume_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("resumes.id", ondelete="CASCADE"), primary_key=True
     )
-    basics: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False, default=dict)
-    education: Mapped[list[Any]] = mapped_column(JSONType, nullable=False, default=list)
-    experience: Mapped[list[Any]] = mapped_column(JSONType, nullable=False, default=list)
-    projects: Mapped[list[Any]] = mapped_column(JSONType, nullable=False, default=list)
-    skills: Mapped[list[Any]] = mapped_column(JSONType, nullable=False, default=list)
-    achievements: Mapped[list[Any]] = mapped_column(JSONType, nullable=False, default=list)
-    section_order: Mapped[list[Any]] = mapped_column(JSONType, nullable=False, default=list)
+    basics: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONType, nullable=True, default=dict, server_default=text("'{}'")
+    )
+    education: Mapped[list[Any] | None] = mapped_column(
+        JSONType, nullable=True, default=list, server_default=text("'[]'")
+    )
+    experience: Mapped[list[Any] | None] = mapped_column(
+        JSONType, nullable=True, default=list, server_default=text("'[]'")
+    )
+    projects: Mapped[list[Any] | None] = mapped_column(
+        JSONType, nullable=True, default=list, server_default=text("'[]'")
+    )
+    skills: Mapped[list[Any] | None] = mapped_column(
+        JSONType, nullable=True, default=list, server_default=text("'[]'")
+    )
+    achievements: Mapped[list[Any] | None] = mapped_column(
+        JSONType, nullable=True, default=list, server_default=text("'[]'")
+    )
+    section_order: Mapped[list[Any] | None] = mapped_column(
+        JSONType,
+        nullable=True,
+        default=default_section_order,
+        server_default=text(_SECTION_ORDER_SQL),
+    )
 
     resume = relationship("Resume", back_populates="data")
