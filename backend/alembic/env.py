@@ -1,15 +1,13 @@
-"""Alembic environment wired to the FastAPI settings and async engine."""
+"""Alembic environment wired to the application's async database configuration."""
 
 import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import pool
-from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from app import models  # noqa: F401  (registers tables on Base.metadata)
 from app.core.config import get_settings
-from app.core.db import normalize_database_url
+from app.core.db import Database, resolve_database_url
 from app.models.base import Base
 
 config = context.config
@@ -20,13 +18,9 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
-def get_url() -> str:
-    return normalize_database_url(get_settings().database_url)
-
-
 def run_migrations_offline() -> None:
     context.configure(
-        url=get_url(),
+        url=resolve_database_url(get_settings()),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -42,14 +36,12 @@ def do_run_migrations(connection) -> None:
 
 
 async def run_async_migrations() -> None:
-    section = config.get_section(config.config_ini_section, {})
-    section["sqlalchemy.url"] = get_url()
-    connectable = async_engine_from_config(section, prefix="sqlalchemy.", poolclass=pool.NullPool)
-
-    async with connectable.connect() as connection:
-        await connection.run_sync(do_run_migrations)
-
-    await connectable.dispose()
+    database = Database(get_settings())
+    try:
+        async with database.engine.connect() as connection:
+            await connection.run_sync(do_run_migrations)
+    finally:
+        await database.dispose()
 
 
 def run_migrations_online() -> None:
