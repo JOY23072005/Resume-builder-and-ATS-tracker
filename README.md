@@ -219,6 +219,7 @@ BREVO_API_KEY=
 EMAIL_FROM=
 EMAIL_FROM_NAME=Resume Builder
 # BREVO_API_URL=https://api.brevo.com/v3/smtp/email
+BREVO_VALIDATE_SENDER=true
 
 OTP_EXPIRY_MINUTES=10
 
@@ -341,9 +342,16 @@ python scripts/check_email.py --send   # also send a test email to EMAIL_FROM
 ```
 
 Create the v3 API key at Brevo → **SMTP & API → API Keys** (prefix `xkeysib-`)
-and set `BREVO_API_KEY`. `EMAIL_FROM` must be a verified sender under
-**Senders & IP → Senders**, or an address on an authenticated domain. The server
-log records Brevo's status/code/message only, never the API key.
+and set `BREVO_API_KEY`. `EMAIL_FROM` must be an **active sender** under
+**Senders & IP → Senders**, or an address on an authenticated domain.
+
+Important: Brevo can accept the API call with a `2xx` and then reject the message
+asynchronously (`error: sender ... is not valid`). With
+`BREVO_VALIDATE_SENDER=true` (default) the backend checks active senders and
+authenticated domains first, so an invalid `EMAIL_FROM` returns `502` instead of
+a false “sent”. The server log records Brevo's status/code/message only, never
+the API key. You can also inspect delivery events in
+**Brevo → Transactional → Logs**.
 
 ## Migration Notes
 

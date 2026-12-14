@@ -2,11 +2,11 @@
 
 Usage (from the backend directory):
 
-    .venv\\Scripts\\python.exe scripts\\check_email.py          # validate the API key
+    .venv\\Scripts\\python.exe scripts\\check_email.py          # key + sender check
     .venv\\Scripts\\python.exe scripts\\check_email.py --send   # also send to EMAIL_FROM
 
-The account check is read-only. ``--send`` sends one transactional email to
-``EMAIL_FROM`` (which must be a verified Brevo sender).
+The account/sender checks are read-only. ``--send`` sends one transactional email
+to ``EMAIL_FROM`` (which must be an active sender or on an authenticated domain).
 """
 
 from __future__ import annotations
@@ -66,6 +66,23 @@ async def check_account(settings: Settings) -> int:
     return 0
 
 
+async def check_sender(settings: Settings) -> bool | None:
+    status = await email_service.fetch_sender_status(settings)
+    if status is None:
+        print("sender_check_skipped (Brevo sender API unavailable)")
+        return None
+
+    senders, domains = status
+    print("active_senders:", ", ".join(sorted(senders)) or "(none)")
+    print("authenticated_domains:", ", ".join(sorted(domains)) or "(none)")
+
+    sender = (settings.email_from or "").lower()
+    domain = sender.split("@", 1)[1] if "@" in sender else ""
+    valid = sender in senders or (bool(domain) and domain in domains)
+    print(f"email_from={settings.email_from!r} valid={valid}")
+    return valid
+
+
 async def send_test(settings: Settings) -> int:
     if not settings.brevo_api_key or not settings.email_from:
         print("BREVO_API_KEY and EMAIL_FROM must both be configured.")
@@ -89,7 +106,7 @@ def main() -> int:
     parser.add_argument(
         "--send",
         action="store_true",
-        help="send a test email to EMAIL_FROM after the key check passes",
+        help="send a test email to EMAIL_FROM after the key/sender checks pass",
     )
     args = parser.parse_args()
 
@@ -103,6 +120,15 @@ def main() -> int:
     result = asyncio.run(check_account(settings))
     if result != 0:
         return result
+
+    valid = asyncio.run(check_sender(settings))
+    if valid is False:
+        print(
+            "Fix: set EMAIL_FROM to an active sender, verify it in "
+            "Brevo -> Senders & IP -> Senders, or authenticate its domain."
+        )
+        return 1
+
     if args.send:
         return asyncio.run(send_test(settings))
     return 0

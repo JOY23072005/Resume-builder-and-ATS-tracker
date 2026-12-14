@@ -6,6 +6,7 @@ def test_env_var_names_are_wired_for_brevo_ai_and_otp(monkeypatch):
     monkeypatch.setenv("BREVO_API_KEY", "xkeysib-env-key")
     monkeypatch.setenv("EMAIL_FROM", "sender@example.com")
     monkeypatch.setenv("EMAIL_FROM_NAME", "Env Sender")
+    monkeypatch.setenv("BREVO_VALIDATE_SENDER", "false")
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-env-key")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-env-model")
     monkeypatch.setenv("AI_RATE_LIMIT", "9")
@@ -18,6 +19,7 @@ def test_env_var_names_are_wired_for_brevo_ai_and_otp(monkeypatch):
     assert settings.email_from == "sender@example.com"
     assert settings.email_from_name == "Env Sender"
     assert settings.brevo_api_url == "https://api.brevo.com/v3/smtp/email"
+    assert settings.brevo_validate_sender is False
     assert settings.gemini_api_key == "gemini-env-key"
     assert settings.gemini_model == "gemini-env-model"
     assert settings.ai_rate_limit == 9

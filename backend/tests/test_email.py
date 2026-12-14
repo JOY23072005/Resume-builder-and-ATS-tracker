@@ -7,6 +7,13 @@ from app.core.config import Settings
 from app.services import email_service
 
 
+@pytest.fixture(autouse=True)
+def clear_sender_cache():
+    email_service._sender_cache.clear()
+    yield
+    email_service._sender_cache.clear()
+
+
 def make_settings(**overrides) -> Settings:
     values = {
         "_env_file": None,
@@ -23,6 +30,8 @@ def configured_settings(**overrides) -> Settings:
         "email_from": "sender@example.com",
         "email_from_name": "Resume Builder",
         "brevo_api_url": "https://brevo.test/v3/smtp/email",
+        # Payload/error tests focus on the send call itself.
+        "brevo_validate_sender": False,
     }
     values.update(overrides)
     return make_settings(**values)
@@ -33,6 +42,18 @@ def install_client(monkeypatch, handler) -> None:
         return httpx.AsyncClient(transport=httpx.MockTransport(handler), timeout=1)
 
     monkeypatch.setattr(email_service, "_client", fake_client)
+
+
+def sender_handler(*, senders, domains, posted):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path.endswith("/senders/domains"):
+            return httpx.Response(200, json={"domains": domains})
+        if request.method == "GET" and request.url.path.endswith("/senders"):
+            return httpx.Response(200, json={"senders": senders})
+        posted.append(request)
+        return httpx.Response(201, json={"messageId": "<test@brevo>"})
+
+    return handler
 
 
 async def test_send_email_skips_when_brevo_is_not_configured(monkeypatch):
@@ -69,6 +90,95 @@ async def test_send_email_posts_the_brevo_payload(monkeypatch):
         "subject": "Subject",
         "htmlContent": "<p>Hi</p>",
     }
+
+
+async def test_send_email_accepts_a_verified_sender(monkeypatch):
+    posted: list = []
+    install_client(
+        monkeypatch,
+        sender_handler(
+            senders=[{"email": "sender@example.com", "active": True}],
+            domains=[],
+            posted=posted,
+        ),
+    )
+
+    await email_service.send_email(
+        "to@example.com",
+        "Subject",
+        "<p>Hi</p>",
+        configured_settings(brevo_validate_sender=True),
+    )
+
+    assert len(posted) == 1
+
+
+async def test_send_email_accepts_an_authenticated_domain(monkeypatch):
+    posted: list = []
+    install_client(
+        monkeypatch,
+        sender_handler(
+            senders=[],
+            domains=[{"domain_name": "example.com", "authenticated": True}],
+            posted=posted,
+        ),
+    )
+
+    await email_service.send_email(
+        "to@example.com",
+        "Subject",
+        "<p>Hi</p>",
+        configured_settings(brevo_validate_sender=True),
+    )
+
+    assert len(posted) == 1
+
+
+async def test_send_email_rejects_an_unverified_sender(monkeypatch):
+    posted: list = []
+    install_client(
+        monkeypatch,
+        sender_handler(
+            senders=[{"email": "other@example.com", "active": True}],
+            domains=[],
+            posted=posted,
+        ),
+    )
+
+    with pytest.raises(email_service.EmailDeliveryError):
+        await email_service.send_email(
+            "to@example.com",
+            "Subject",
+            "<p>Hi</p>",
+            configured_settings(brevo_validate_sender=True),
+        )
+
+    # The message must never be submitted with an invalid sender.
+    assert posted == []
+
+
+async def test_sender_checks_include_the_api_key_header(monkeypatch):
+    seen: list[tuple[str, str | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            seen.append((request.url.path, request.headers.get("api-key")))
+            if request.url.path.endswith("/senders/domains"):
+                return httpx.Response(200, json={"domains": []})
+            return httpx.Response(200, json={"senders": []})
+        return httpx.Response(201)
+
+    install_client(monkeypatch, handler)
+    with pytest.raises(email_service.EmailDeliveryError):
+        await email_service.send_email(
+            "to@example.com",
+            "Subject",
+            "<p>Hi</p>",
+            configured_settings(brevo_validate_sender=True),
+        )
+
+    assert seen
+    assert all(key == "xkeysib-test-key" for _, key in seen)
 
 
 async def test_send_email_wraps_network_errors(monkeypatch):

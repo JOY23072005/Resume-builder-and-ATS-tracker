@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     # Email (Brevo transactional API)
     brevo_api_key: str | None = None
     brevo_api_url: str = "https://api.brevo.com/v3/smtp/email"
+    brevo_validate_sender: bool = True
     email_from: str | None = None
     email_from_name: str = "Resume Builder"
 
