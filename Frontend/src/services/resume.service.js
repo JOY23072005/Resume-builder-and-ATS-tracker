@@ -66,35 +66,47 @@ export const deleteResume = async (id) => {
   }
 };
 
-export const exportToPdf = async (id) => {
+export const exportToPdf = async (id, filename = "resume.pdf") => {
   try {
-    const res = await api.post(`/resume/${id}/export`);
+    const res = await api.post(`/resume/${id}/export`, null, {
+      responseType: "blob",
+    });
 
-    toast.success("Resume export in progress");
+    const blob = new Blob([res.data], {
+      type: "application/pdf",
+    });
+
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.URL.revokeObjectURL(url);
+
+    toast.success("Resume downloaded");
 
     return res;
   } catch (error) {
-    handleError(error);
-  }
-}
+    // Error bodies arrive as blobs because responseType is "blob".
+    let message = "Something went wrong";
 
-export const downloadPdf = async (fileId) => {
-  const response = await api.get(
-    `/resume/download/${fileId}`,
-    {
-      responseType: "blob",
+    if (error.response?.data instanceof Blob) {
+      try {
+        const parsed = JSON.parse(await error.response.data.text());
+        message = parsed.message || message;
+      } catch {
+        // Keep the default message for non-JSON bodies.
+      }
+    } else {
+      message = error.response?.data?.message || message;
     }
-  );
 
-  const url = window.URL.createObjectURL(response.data);
+    toast.error(message);
 
-  const link = document.createElement("a");
-
-  link.href = url;
-
-  link.download = "resume.pdf";
-
-  link.click();
-
-  window.URL.revokeObjectURL(url);
+    throw error;
+  }
 };

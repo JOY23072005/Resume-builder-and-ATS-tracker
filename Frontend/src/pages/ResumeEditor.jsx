@@ -17,8 +17,8 @@ import SkillSection from "../components/resume/sections/SkillSection";
 
 import ResumePreview from "../components/resume/ResumePreview";
 import AchievementsSection from "../components/resume/sections/AchievementsSection";
-import useJobPolling from "../hooks/useJobPolling";
 import ResumeSettings from "../components/resume/ResumeSettings";
+import { useLoading } from "../context/LoadingContext";
 
 export default function ResumeEditor() {
 
@@ -26,7 +26,7 @@ export default function ResumeEditor() {
   const token = localStorage.getItem("token");
   const [resumeData, setResumeData] = useState(null);
   const [saved,setSaved] = useState("");
-  const { startPolling } = useJobPolling();
+  const { startLoading, stopLoading } = useLoading();
 
   const [activeSection, setActiveSection] = useState("basics");
 
@@ -72,11 +72,23 @@ export default function ResumeEditor() {
 
   const handleExport = async () => {
 
-    const res = await exportToPdf(id);
+    startLoading("Generating PDF...");
 
-    if (!res) return;
+    try {
 
-    startPolling(res.data.jobId);
+      const filename = `${resumeData.title || "resume"}.pdf`;
+
+      await exportToPdf(id, filename);
+
+    } catch {
+
+      // exportToPdf already surfaces the error through a toast.
+
+    } finally {
+
+      stopLoading();
+
+    }
 
   };
 
