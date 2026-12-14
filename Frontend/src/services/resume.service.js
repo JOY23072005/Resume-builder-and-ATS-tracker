@@ -85,7 +85,7 @@ export const exportToPdf = async (id, filename = "resume.pdf") => {
     link.click();
     link.remove();
 
-    window.URL.revokeObjectURL(url);
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 
     toast.success("Resume downloaded");
 
