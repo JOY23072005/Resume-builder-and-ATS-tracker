@@ -5,11 +5,38 @@ import {
   Wifi,
   Banknote,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 function scoreTone(score) {
   if (score >= 80) return "bg-accent text-accent-foreground";
   if (score >= 55) return "bg-primary/10 text-primary";
   return "bg-muted text-muted-foreground";
+}
+
+const CTA_CLASS =
+  "inline-flex items-center gap-1 rounded-full bg-foreground px-3.5 py-2 text-[11px] font-bold text-background transition hover:bg-primary";
+
+function JobCta({ url, label = "View role" }) {
+  const content = (
+    <>
+      {label}
+      <ArrowUpRight size={13} />
+    </>
+  );
+
+  if (url?.startsWith("/")) {
+    return (
+      <Link to={url} className={CTA_CLASS}>
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <a href={url} target="_blank" rel="noreferrer noopener" className={CTA_CLASS}>
+      {content}
+    </a>
+  );
 }
 
 export default function JobCard({ job, compact = false }) {
@@ -111,15 +138,7 @@ export default function JobCard({ job, compact = false }) {
           {job.source}
           {job.posted_at ? ` · ${String(job.posted_at).slice(0, 10)}` : ""}
         </span>
-        <a
-          href={job.url}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="inline-flex items-center gap-1 rounded-full bg-foreground px-3.5 py-2 text-[11px] font-bold text-background transition hover:bg-primary"
-        >
-          View role
-          <ArrowUpRight size={13} />
-        </a>
+        <JobCta url={job.url} />
       </div>
     </article>
   );
