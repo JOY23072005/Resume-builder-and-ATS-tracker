@@ -178,6 +178,7 @@ All error responses use the envelope `{ "success": false, "message": "..." }`.
 - Google ID token verification via `google-auth`
 - Resume templates HTML-escape all user data
 - Uploaded parser files are capped at 10 MB and parsed in memory
+- AI endpoints are rate-limited per user with an in-process sliding window
 
 ## Environment Variables
 
@@ -203,6 +204,8 @@ SMTP_PORT=465
 EMAIL_FROM=
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.0-flash
+AI_RATE_LIMIT=30
+AI_RATE_WINDOW_SECONDS=60
 PDF_CONCURRENCY=2
 PDF_TIMEOUT_MS=15000
 PDF_ENGINE=auto

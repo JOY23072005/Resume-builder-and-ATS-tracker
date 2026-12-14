@@ -5,7 +5,7 @@ import uuid
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user, get_db, get_settings
+from app.api.deps import ai_rate_limit, get_current_user, get_db, get_settings
 from app.core.config import Settings
 from app.models.user import User
 from app.schemas.ai import (
@@ -46,7 +46,7 @@ def _map_ai_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=500, detail="AI request failed")
 
 
-@router.post("/ats-score")
+@router.post("/ats-score", dependencies=[Depends(ai_rate_limit)])
 async def ats_score(
     payload: AtsScoreRequest,
     session: AsyncSession = Depends(get_db),
@@ -62,7 +62,7 @@ async def ats_score(
     return {"success": True, **result.model_dump()}
 
 
-@router.post("/suggest")
+@router.post("/suggest", dependencies=[Depends(ai_rate_limit)])
 async def suggest(
     payload: SuggestRequest,
     session: AsyncSession = Depends(get_db),
@@ -80,7 +80,7 @@ async def suggest(
     return {"success": True, **result.model_dump()}
 
 
-@router.post("/summary")
+@router.post("/summary", dependencies=[Depends(ai_rate_limit)])
 async def summary(
     payload: SummaryRequest,
     session: AsyncSession = Depends(get_db),
@@ -96,7 +96,7 @@ async def summary(
     return {"success": True, **result.model_dump()}
 
 
-@router.post("/parse-jd")
+@router.post("/parse-jd", dependencies=[Depends(ai_rate_limit)])
 async def parse_job_description(
     payload: JobDescriptionRequest,
     settings: Settings = Depends(get_settings),
@@ -110,7 +110,11 @@ async def parse_job_description(
     return {"success": True, "jobDescription": result.model_dump()}
 
 
-@router.post("/parse-resume", response_model=ParseResumeResponse)
+@router.post(
+    "/parse-resume",
+    response_model=ParseResumeResponse,
+    dependencies=[Depends(ai_rate_limit)],
+)
 async def parse_resume(
     file: UploadFile = File(...),
     _: User = Depends(get_current_user),

@@ -1,6 +1,7 @@
 import pymupdf
 import pytest
 
+from app.core.rate_limit import SlidingWindowRateLimiter
 from app.services import auth_service
 from app.services.ai import client as ai_client
 from app.services.ai import service as ai_service
@@ -46,6 +47,22 @@ def test_ai_endpoints_require_configuration(client):
     )
     assert response.status_code == 503
     assert response.json() == {"success": False, "message": "AI service is not configured"}
+
+
+def test_ai_endpoints_are_rate_limited(client, app):
+    _login(client)
+    resume = _resume(client)
+    app.state.ai_rate_limiter = SlidingWindowRateLimiter(max_requests=1, window_seconds=60)
+
+    first = client.post("/ai/summary", json={"resume_id": resume["id"]})
+    assert first.status_code == 503
+
+    second = client.post("/ai/summary", json={"resume_id": resume["id"]})
+    assert second.status_code == 429
+    assert second.json() == {
+        "success": False,
+        "message": "Too many AI requests. Please try again shortly.",
+    }
 
 
 def test_ai_endpoints_require_auth(client):

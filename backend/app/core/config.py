@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # AI
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.0-flash"
+    ai_rate_limit: int = 30
+    ai_rate_window_seconds: int = 60
 
     # PDF
     pdf_concurrency: int = 2

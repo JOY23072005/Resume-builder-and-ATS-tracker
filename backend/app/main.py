@@ -10,6 +10,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import Database
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.rate_limit import SlidingWindowRateLimiter
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -21,6 +22,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.pdf_semaphore = asyncio.Semaphore(max(1, settings.pdf_concurrency))
+        app.state.ai_rate_limiter = SlidingWindowRateLimiter(
+            settings.ai_rate_limit, settings.ai_rate_window_seconds
+        )
         if settings.auto_create_tables:
             await database.create_all()
         yield

@@ -42,3 +42,15 @@ async def get_current_user(
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid token")
     return user
+
+
+async def ai_rate_limit(
+    request: Request,
+    user: User = Depends(get_current_user),
+) -> None:
+    limiter = getattr(request.app.state, "ai_rate_limiter", None)
+    if limiter is not None and not limiter.allow(str(user.id)):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many AI requests. Please try again shortly.",
+        )
