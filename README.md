@@ -57,7 +57,7 @@ All AI endpoints live in the same FastAPI service and call Gemini synchronously
 - Pydantic v2 / pydantic-settings
 - bcrypt + PyJWT
 - google-auth
-- aiosmtplib (Gmail SMTP)
+- httpx → Brevo transactional email API
 - Jinja2 + WeasyPrint / xhtml2pdf
 - PyMuPDF, python-docx, TexSoup
 - google-genai (Gemini)
@@ -193,7 +193,6 @@ See `backend/.env.example`:
 
 ```env
 ENV=development
-PORT=8000
 CLIENT_URL=http://localhost:5173
 AUTO_CREATE_TABLES=false
 
@@ -214,11 +213,15 @@ DB_POOL_RECYCLE=1800
 JWT_SECRET=
 JWT_EXPIRES_DAYS=7
 GOOGLE_CLIENT_ID=
-EMAIL_USER=
-EMAIL_PASS=
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465
+
+# Brevo transactional email (replaces Gmail SMTP)
+BREVO_API_KEY=
 EMAIL_FROM=
+EMAIL_FROM_NAME=Resume Builder
+# BREVO_API_URL=https://api.brevo.com/v3/smtp/email
+
+OTP_EXPIRY_MINUTES=10
+
 GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.0-flash
 AI_RATE_LIMIT=30
@@ -241,6 +244,8 @@ Notes:
 - `ENV=production` enables secure cookies and refuses to start with the default
   `JWT_SECRET`.
 - `AUTO_CREATE_TABLES` defaults to `false`; use Alembic for schema changes.
+- Email uses the Brevo transactional API (`BREVO_API_KEY`, `EMAIL_FROM` must be
+  a verified sender). If email settings are absent, delivery is skipped in dev.
 - `PDF_ENGINE=auto` uses WeasyPrint when its native libraries are present and
   falls back to xhtml2pdf otherwise. Use Docker/Linux for WeasyPrint.
 
@@ -325,20 +330,20 @@ and `AUTO_CREATE_TABLES=true` for the backend only.
 
 ### OTP email returns 502 / "Unable to send email right now"
 
-The API returns `502` and deletes the unsent OTP when SMTP delivery fails, so a
-bad mail configuration cannot leave a valid code behind. Check the credentials
-directly (no secrets are printed):
+The API returns `502` and deletes the unsent OTP when Brevo delivery fails, so a
+bad mail configuration cannot leave a valid code behind. Check the key and
+sender without printing secrets:
 
 ```bash
 cd backend
-python scripts/check_smtp.py
+python scripts/check_email.py          # validate BREVO_API_KEY (read-only)
+python scripts/check_email.py --send   # also send a test email to EMAIL_FROM
 ```
 
-Gmail requires a 16-character **App Password** with 2-Step Verification enabled.
-A normal account password is rejected with
-`535 5.7.8 Username and Password not accepted`. Create one at
-<https://myaccount.google.com/apppasswords> and set `EMAIL_USER` / `EMAIL_PASS`.
-The server log records only the SMTP error type/message, never the password.
+Create the v3 API key at Brevo → **SMTP & API → API Keys** (prefix `xkeysib-`)
+and set `BREVO_API_KEY`. `EMAIL_FROM` must be a verified sender under
+**Senders & IP → Senders**, or an address on an authenticated domain. The server
+log records Brevo's status/code/message only, never the API key.
 
 ## Migration Notes
 
@@ -356,6 +361,9 @@ The server log records only the SMTP error type/message, never the password.
   behaviour for content-only edits.
 - `/health` returns `503` with the error envelope when the database is
   unreachable and logs only the failure type (no connection strings).
+- Transactional email moved from Gmail SMTP (`aiosmtplib`) to the Brevo v3 HTTP
+  API (`BREVO_API_KEY` + verified `EMAIL_FROM`). Delivery failures still return
+  `502` and delete the unsent OTP; tests use `httpx.MockTransport`.
 
 ## License
 
