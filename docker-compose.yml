@@ -1,0 +1,13 @@
+# Production-style stack: the FastAPI backend talks to the existing Aiven
+# PostgreSQL. There is deliberately no database container here.
+services:
+  backend:
+    build:
+      context: ./backend
+    env_file:
+      - ./backend/.env
+    environment:
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    restart: unless-stopped

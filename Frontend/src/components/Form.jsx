@@ -7,29 +7,30 @@ export default function Form({
   setValues,
   onSubmit,
   buttonText,
+  loading = false,
 }) {
   return (
-    <form
-      className="space-y-4"
-      onSubmit={onSubmit}
-    >
+    <form className="space-y-4" onSubmit={onSubmit}>
       {fields.map((field) => (
         <Input
           key={field.name}
+          name={field.name}
+          label={field.label || field.placeholder}
           type={field.type}
           placeholder={field.placeholder}
-          value={values[field.name]}
+          autoComplete={field.autoComplete}
+          value={values[field.name] ?? ""}
+          required={field.required ?? true}
           onChange={(e) =>
             setValues({
               ...values,
-              [field.name]:
-                e.target.value,
+              [field.name]: e.target.value,
             })
           }
         />
       ))}
 
-      <Button>
+      <Button className="w-full" loading={loading}>
         {buttonText}
       </Button>
     </form>

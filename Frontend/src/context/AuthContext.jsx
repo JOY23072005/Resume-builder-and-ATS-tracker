@@ -1,12 +1,7 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
-import { getMe,logoutme } from "../services/auth.service.js";
-import toast from "react-hot-toast";
+/* eslint-disable react-refresh/only-export-components */
+import { getMe, logoutme } from "../services/auth.service.js";
 
 const AuthContext = createContext();
 
@@ -18,9 +13,8 @@ export const AuthProvider = ({ children }) => {
     const fetchUser = async () => {
       try {
         const res = await getMe();
-        setUser(res.data.user);
-      } catch (err) {
-        // User is simply not logged in
+        setUser(res?.data?.user ?? null);
+      } catch {
         setUser(null);
       } finally {
         setLoading(false);
@@ -29,24 +23,23 @@ export const AuthProvider = ({ children }) => {
 
     fetchUser();
   }, []);
-  
-  const logout = () => {
-    logoutme();
-    setUser(null);
+
+  const logout = async () => {
+    try {
+      await logoutme();
+    } catch {
+      // The cookie may already be gone; clear local state regardless.
+    } finally {
+      localStorage.removeItem("token");
+      setUser(null);
+    }
   };
 
   return (
-    <AuthContext.Provider
-      value={{
-        user,
-        setUser,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={{ user, setUser, loading, logout }}>
       {children}
     </AuthContext.Provider>
   );
 };
 
-export const useAuth = () =>
-  useContext(AuthContext);
+export const useAuth = () => useContext(AuthContext);

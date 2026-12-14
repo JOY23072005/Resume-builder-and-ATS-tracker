@@ -1,6 +1,5 @@
 import {
   Home,
-  FileText,
   User,
   Settings,
   X,
@@ -8,7 +7,6 @@ import {
   LogOut,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
 
 export default function Sidebar({
   isOpen,

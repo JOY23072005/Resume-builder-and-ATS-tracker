@@ -1,4 +1,3 @@
-import React from "react";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable, isSortable } from "@dnd-kit/react/sortable";
 import { GripVertical } from "lucide-react";

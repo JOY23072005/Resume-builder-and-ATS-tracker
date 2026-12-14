@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { login,sendVerificationOtp } from "../services/auth.service.js";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+
+import { login, sendVerificationOtp } from "../services/auth.service.js";
 import { useAuth } from "../context/AuthContext.jsx";
-import EmailVerify from "./EmailVerify.jsx";
 import toast from "react-hot-toast";
 import AuthCard from "../components/cards/AuthCard.jsx";
 import Form from "../components/Form.jsx";
@@ -10,104 +10,82 @@ import GoogleAuthButton from "../components/GoogleAuthButton";
 
 export default function Login() {
   const navigate = useNavigate();
-  const {setUser} = useAuth();
+  const { setUser } = useAuth();
 
-  const [form, setForm] = useState({
-    email: "",
-    password: "",
-  });
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [loading, setLoading] = useState(false);
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const submit = async (event) => {
+    event.preventDefault();
+    setLoading(true);
 
     try {
       const res = await login(form);
-
-      localStorage.setItem(
-        "token",
-        res.data.token
-      );
-
-      setUser(res.data.user);
-
-      navigate("/");
-    }
-    catch (error) {
-
-      if (error.response?.status === 403) {
-        const email = form.email;
-        try {
-          await sendVerificationOtp({
-              email,
-          });
-        } catch (error) {
-          toast.error("Failed to send OTP please resend otp");
-        }
-
-        navigate(
-          "/verify-email",
-          {
-            state: {
-              email: form.email
-            }
-          }
-        );
-
-        return;
+      if (res?.data?.token) {
+        localStorage.setItem("token", res.data.token);
       }
-
+      setUser(res.data.user);
+      navigate("/dashboard");
+    } catch (error) {
+      if (error.response?.status === 403) {
+        try {
+          await sendVerificationOtp({ email: form.email });
+        } catch {
+          toast.error("We couldn't resend the code. Try again from the next screen.");
+        }
+        navigate("/verify-email", { state: { email: form.email } });
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <AuthCard
-      title="Welcome Back"
-      subtitle="Sign in to continue"
+      eyebrow="Welcome back"
+      title="Pick up where you left off."
+      subtitle="Sign in to your resumes, scores and live job matches."
     >
       <Form
         fields={[
           {
             name: "email",
-            placeholder: "Email",
+            label: "Email address",
+            placeholder: "you@example.com",
+            type: "email",
+            autoComplete: "email",
           },
           {
             name: "password",
+            label: "Password",
+            placeholder: "Your password",
             type: "password",
-            placeholder: "Password",
+            autoComplete: "current-password",
           },
         ]}
         values={form}
         setValues={setForm}
-        buttonText="Sign In"
+        buttonText="Sign in"
         onSubmit={submit}
+        loading={loading}
       />
-      
-      <GoogleAuthButton />
 
-      <div className="mt-6 flex justify-between text-sm">
-
+      <div className="mt-4 flex items-center justify-between text-[12px]">
         <Link
           to="/forgot-password"
-          className="
-          text-primary
-          hover:underline
-          "
+          className="font-semibold text-primary hover:underline"
         >
-          Forgot Password?
+          Forgot password?
         </Link>
-
         <Link
           to="/signup"
-          className="
-          text-primary
-          hover:underline
-          "
+          className="font-semibold text-muted-foreground hover:text-foreground"
         >
-          Create Account
+          Create an account
         </Link>
-
       </div>
 
-    </AuthCard>   
+      <GoogleAuthButton />
+    </AuthCard>
   );
 }

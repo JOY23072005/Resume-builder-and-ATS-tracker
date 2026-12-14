@@ -1,15 +1,9 @@
 import ClassicTemplate from "../../templates/ClassicTemplate";
 
-export default function ResumePreview({
-  data,
-}) {
+export default function ResumePreview({ data }) {
   return (
-    <div className="bg-card border rounded-2xl p-8">
-
-      <ClassicTemplate
-        data={data}
-      />
-
+    <div className="mx-auto w-full max-w-[820px] rounded-2xl border border-border bg-white p-6 text-neutral-900 shadow-soft sm:p-9">
+      <ClassicTemplate data={data} />
     </div>
   );
 }

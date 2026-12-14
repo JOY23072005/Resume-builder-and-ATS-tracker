@@ -1,4 +1,3 @@
-import React from "react";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortableSection } from "../../../hooks/useSortableSection";
 import SortableCardShell from "../../SortableCardShell";
