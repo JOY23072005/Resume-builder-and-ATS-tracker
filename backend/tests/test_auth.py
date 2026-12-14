@@ -1,6 +1,6 @@
 import pytest
 
-from app.services import auth_service
+from app.services import auth_service, email_service
 
 
 @pytest.fixture
@@ -26,6 +26,51 @@ def test_signup_requires_all_fields(client):
     body = response.json()
     assert body["success"] is False
     assert "message" in body
+
+
+def _fail_email(*args, **kwargs):
+    raise email_service.EmailDeliveryError("SMTP unavailable")
+
+
+def test_verification_otp_email_failure_returns_502_and_discards_otp(
+    client, fixed_otp, monkeypatch
+):
+    _signup(client)
+    monkeypatch.setattr(email_service, "send_email", _fail_email)
+
+    response = client.post(
+        "/auth/send-verification-otp", json={"email": "user@example.com"}
+    )
+    assert response.status_code == 502
+    assert response.json() == {
+        "success": False,
+        "message": "Unable to send email right now. Please try again later.",
+    }
+
+    # The undelivered OTP must not be left behind for verification.
+    assert _verify(client).status_code == 400
+
+
+def test_forgot_password_email_failure_returns_502_and_discards_otp(
+    client, fixed_otp, monkeypatch
+):
+    _signup(client)
+    monkeypatch.setattr(email_service, "send_email", _fail_email)
+
+    response = client.post(
+        "/auth/forgot-password", json={"email": "user@example.com"}
+    )
+    assert response.status_code == 502
+    assert response.json() == {
+        "success": False,
+        "message": "Unable to send email right now. Please try again later.",
+    }
+
+    verify = client.post(
+        "/auth/verify-reset-otp",
+        json={"email": "user@example.com", "otp": "123456"},
+    )
+    assert verify.status_code == 400
 
 
 def test_signup_and_duplicate(client):

@@ -1,5 +1,6 @@
 """Business logic for signup, login, OTP verification and password reset."""
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -22,8 +23,12 @@ from app.schemas.auth import (
 )
 from app.services import email_service, google_service
 
+logger = logging.getLogger(__name__)
+
 EMAIL_VERIFICATION = "email_verification"
 PASSWORD_RESET = "password_reset"
+
+EMAIL_DELIVERY_FAILED = "Unable to send email right now. Please try again later."
 
 
 @dataclass(slots=True)
@@ -57,18 +62,41 @@ async def _require_user_by_email(session: AsyncSession, email: str) -> User:
 
 async def _create_otp(
     session: AsyncSession, user_id: uuid.UUID, purpose: str, settings: Settings
-) -> str:
-    otp = generate_otp()
-    session.add(
-        OtpCode(
-            user_id=user_id,
-            otp=otp,
-            purpose=purpose,
-            expires_at=_now() + timedelta(minutes=settings.otp_expiry_minutes),
-        )
+) -> OtpCode:
+    otp = OtpCode(
+        user_id=user_id,
+        otp=generate_otp(),
+        purpose=purpose,
+        expires_at=_now() + timedelta(minutes=settings.otp_expiry_minutes),
     )
+    session.add(otp)
     await session.commit()
     return otp
+
+
+async def _discard_otp(session: AsyncSession, otp: OtpCode) -> None:
+    try:
+        await session.delete(otp)
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        logger.exception("Failed to clean up an undelivered OTP")
+
+
+async def _deliver_otp(
+    session: AsyncSession,
+    otp: OtpCode,
+    email: str,
+    subject: str,
+    html: str,
+    settings: Settings,
+) -> None:
+    """Send the OTP email; remove the OTP row if delivery fails."""
+    try:
+        await email_service.send_email(email, subject, html, settings)
+    except email_service.EmailDeliveryError:
+        await _discard_otp(session, otp)
+        raise HTTPException(status_code=502, detail=EMAIL_DELIVERY_FAILED) from None
 
 
 async def _latest_valid_otp(
@@ -108,8 +136,13 @@ async def signup(session: AsyncSession, payload: SignupRequest) -> User:
 async def send_verification_otp(session: AsyncSession, email: str, settings: Settings) -> None:
     user = await _require_user_by_email(session, email)
     otp = await _create_otp(session, user.id, EMAIL_VERIFICATION, settings)
-    await email_service.send_email(
-        email, "Email Verification", f"<h2>Your OTP is {otp}</h2>", settings
+    await _deliver_otp(
+        session,
+        otp,
+        email,
+        "Email Verification",
+        f"<h2>Your OTP is {otp.otp}</h2>",
+        settings,
     )
 
 
@@ -151,8 +184,13 @@ async def login(session: AsyncSession, payload: LoginRequest) -> User:
 async def forgot_password(session: AsyncSession, email: str, settings: Settings) -> None:
     user = await _require_user_by_email(session, email)
     otp = await _create_otp(session, user.id, PASSWORD_RESET, settings)
-    await email_service.send_email(
-        email, "Password Reset", f"<h2>Your reset OTP is {otp}</h2>", settings
+    await _deliver_otp(
+        session,
+        otp,
+        email,
+        "Password Reset",
+        f"<h2>Your reset OTP is {otp.otp}</h2>",
+        settings,
     )
 
 

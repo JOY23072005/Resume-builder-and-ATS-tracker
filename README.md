@@ -297,7 +297,9 @@ pytest
 ```
 
 The suite uses an in-memory-style SQLite database per test and covers auth,
-resume CRUD/ownership, synchronous PDF export, AI endpoints, and parsers.
+resume CRUD/ownership, synchronous PDF export, AI endpoints, and parsers. SMTP
+failures are tested with mocked transports (including the `502` + OTP cleanup
+path), so the suite never contacts a real mail server.
 
 ## Docker
 
@@ -318,6 +320,25 @@ docker compose -f docker-compose.local.yml up --build
 
 That override starts a local Postgres and sets `DATABASE_URL`, `DB_SSL=false`,
 and `AUTO_CREATE_TABLES=true` for the backend only.
+
+## Troubleshooting
+
+### OTP email returns 502 / "Unable to send email right now"
+
+The API returns `502` and deletes the unsent OTP when SMTP delivery fails, so a
+bad mail configuration cannot leave a valid code behind. Check the credentials
+directly (no secrets are printed):
+
+```bash
+cd backend
+python scripts/check_smtp.py
+```
+
+Gmail requires a 16-character **App Password** with 2-Step Verification enabled.
+A normal account password is rejected with
+`535 5.7.8 Username and Password not accepted`. Create one at
+<https://myaccount.google.com/apppasswords> and set `EMAIL_USER` / `EMAIL_PASS`.
+The server log records only the SMTP error type/message, never the password.
 
 ## Migration Notes
 
