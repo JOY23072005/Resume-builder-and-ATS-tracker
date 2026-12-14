@@ -71,7 +71,7 @@ job-application automation**.
 React frontend (Vite)
    |  auth, resume CRUD, export, AI
    v
-FastAPI service  ------------------>  PostgreSQL
+FastAPI service  ---TLS + CA------->  Aiven PostgreSQL
    |  JWT httpOnly cookie               users, resumes, resume_data, otp_codes
    |  ownership checks
    |  Jinja2 templates + WeasyPrint (synchronous)
@@ -82,6 +82,9 @@ PDF bytes streamed directly to the browser
 
 PDF export is rendered in-request under a semaphore (`PDF_CONCURRENCY`) with a
 timeout (`PDF_TIMEOUT_MS`). Nothing is written to disk and there is no polling.
+
+Production uses the existing Aiven PostgreSQL (`defaultdb`) over TLS with the
+bundled project CA. There is no database container in the default Docker stack.
 
 ## Folder Structure
 
@@ -105,13 +108,15 @@ backend/
       parsers/              # PDF, DOCX, LaTeX resume parsers
     templates/resume/       # classic.html, modern.html, _macros.html
   alembic/                  # initial schema migration
+  certs/ca.pem              # public Aiven project CA
   tests/                    # pytest suite
   pyproject.toml
   Dockerfile
   .env.example
 Frontend/
   src/                      # React app
-docker-compose.yml          # Postgres + FastAPI
+docker-compose.yml          # FastAPI -> Aiven (no database container)
+docker-compose.local.yml    # optional local Postgres for offline development
 ```
 
 ## API
@@ -190,10 +195,22 @@ See `backend/.env.example`:
 ENV=development
 PORT=8000
 CLIENT_URL=http://localhost:5173
-AUTO_CREATE_TABLES=true
-DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/resume_builder
-DB_SSL=false
-DB_CA_PATH=
+AUTO_CREATE_TABLES=false
+
+# Either DATABASE_URL (takes precedence) or the discrete DB_* values.
+# DATABASE_URL=
+DB_HOST=
+DB_PORT=5432
+DB_USER=
+DB_PASSWORD=
+DB_NAME=defaultdb
+DB_SSL=true
+DB_CA_PATH=certs/ca.pem
+DB_POOL_SIZE=5
+DB_MAX_OVERFLOW=5
+DB_POOL_TIMEOUT=30
+DB_POOL_RECYCLE=1800
+
 JWT_SECRET=
 JWT_EXPIRES_DAYS=7
 GOOGLE_CLIENT_ID=
@@ -213,9 +230,17 @@ PDF_ENGINE=auto
 
 Notes:
 
+- The old Node `DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASSWORD`/`DB_NAME` variables are
+  still supported, so an existing `.env` connects without changes.
 - Plain `postgresql://` / `postgres://` URLs (as used by the old Node server)
-  are accepted and converted to `postgresql+asyncpg://`.
-- Set `DB_SSL=true` for hosted Postgres; set `DB_CA_PATH` to verify a CA bundle.
+  are accepted and converted to `postgresql+asyncpg://`; a `sslmode` query
+  parameter is honoured and removed before asyncpg sees it.
+- TLS is automatic for remote hosts and uses `DB_CA_PATH` with certificate and
+  hostname verification. Set `DB_SSL=false` only for local Postgres; the app
+  fails fast if TLS is needed but the CA file is missing.
+- `ENV=production` enables secure cookies and refuses to start with the default
+  `JWT_SECRET`.
+- `AUTO_CREATE_TABLES` defaults to `false`; use Alembic for schema changes.
 - `PDF_ENGINE=auto` uses WeasyPrint when its native libraries are present and
   falls back to xhtml2pdf otherwise. Use Docker/Linux for WeasyPrint.
 
@@ -236,13 +261,25 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env   # fill in secrets
+cp .env.example .env   # fill in Aiven DB_* (or DATABASE_URL) and secrets
 uvicorn app.main:app --reload --port 8000
 ```
 
-On a fresh database, tables are created at startup (`AUTO_CREATE_TABLES=true`)
-or via `alembic upgrade head`. For an existing database that already matches
-the schema, use `alembic stamp head`.
+The backend connects to the existing Aiven PostgreSQL (`defaultdb`) over TLS.
+The initial Alembic revision mirrors that live schema:
+
+```bash
+# Existing Aiven database (creates only alembic_version, no DDL on app tables)
+alembic stamp 0001_initial
+
+# Fresh/empty database only
+alembic upgrade head
+```
+
+Never run `alembic downgrade` against Aiven: `defaultdb` is shared with
+unrelated tables (`api_clients`, `chat_logs`, `chat_requests`,
+`client_model_access`, plus legacy `ats_scores`/`email_verifications`) that this
+app does not manage.
 
 ### Frontend
 
@@ -268,8 +305,19 @@ resume CRUD/ownership, synchronous PDF export, AI endpoints, and parsers.
 docker compose up --build
 ```
 
-Runs PostgreSQL and the FastAPI backend (WeasyPrint dependencies are installed
-in the backend image).
+Runs **only the FastAPI backend** (WeasyPrint dependencies are installed in the
+image) and reads `backend/.env` to connect to Aiven. There is no Postgres
+container in the default stack. The image runs as a non-root user, bundles the
+Aiven CA at `/app/certs/ca.pem`, and exposes a `/health` Docker healthcheck.
+
+For offline development with a throwaway local database:
+
+```bash
+docker compose -f docker-compose.local.yml up --build
+```
+
+That override starts a local Postgres and sets `DATABASE_URL`, `DB_SSL=false`,
+and `AUTO_CREATE_TABLES=true` for the backend only.
 
 ## Migration Notes
 
@@ -279,6 +327,14 @@ in the backend image).
   the only intentional client change is direct blob download from
   `POST /resume/{id}/export`.
 - `DELETE /resume/{id}` and `PATCH /resume/{id}/public` now enforce ownership.
+- Models, services, and the Alembic baseline were aligned with the live Aiven
+  schema: `timestamp without time zone` (naive UTC), nullable columns/defaults,
+  `otp`/`purpose`/`density` column widths, unique `google_id`, and the 5-entry
+  `section_order` default so new resumes render their sections in the editor.
+- Saving a resume now always bumps `resumes.updated_at`, matching the old Node
+  behaviour for content-only edits.
+- `/health` returns `503` with the error envelope when the database is
+  unreachable and logs only the failure type (no connection strings).
 
 ## License
 
