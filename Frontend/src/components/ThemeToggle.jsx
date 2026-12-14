@@ -1,47 +1,31 @@
 import { Moon, Sun } from "lucide-react";
-import { useState,useEffect } from "react";
+import { useEffect, useState } from "react";
 
 export default function ThemeToggle() {
-    const [isDarkMode,setIsDarkMode] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(
+    () =>
+      typeof localStorage !== "undefined" &&
+      localStorage.getItem("theme") === "dark"
+  );
 
-    useEffect (()=>{
-        const storedTheme = localStorage.getItem("theme");
-        if(storedTheme === "dark"){
-            document.documentElement.classList.add("dark");
-            setIsDarkMode(true);
-        }
-        else{
-            document.documentElement.classList.remove("dark");
-            setIsDarkMode(false);
-        }
-    },[])
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle("dark", isDarkMode);
+    localStorage.setItem("theme", isDarkMode ? "dark" : "light");
+  }, [isDarkMode]);
 
-    const ToggleTheme = ()=>{
-        if (isDarkMode){
-            document.documentElement.classList.remove("dark");
-            localStorage.setItem("theme","light");
-            setIsDarkMode(false);
-        }
-        else{
-            document.documentElement.classList.add("dark");
-            localStorage.setItem("theme","dark");
-            setIsDarkMode(true);
-        }
-    };
-
-    return (
-    <button 
-        className={
-            `rounded-full transition-colors 
-            duration-300 focus:outlin-hidden`
-        }
-        onClick={ToggleTheme}
-    > 
-    
-    {isDarkMode ? 
-    <Sun className="h-6 w-6 text-yellow-300"/>
-    :<Moon className="h-6 w-6 text-blue-900" /> }
-    
+  return (
+    <button
+      type="button"
+      onClick={() => setIsDarkMode((value) => !value)}
+      aria-label={isDarkMode ? "Switch to light theme" : "Switch to dark theme"}
+      className="grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-muted-foreground transition hover:text-foreground"
+    >
+      {isDarkMode ? (
+        <Sun className="h-[17px] w-[17px]" />
+      ) : (
+        <Moon className="h-[17px] w-[17px]" />
+      )}
     </button>
-  )
+  );
 }

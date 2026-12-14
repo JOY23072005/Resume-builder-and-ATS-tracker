@@ -10,9 +10,11 @@ function withStableIds(items, prefix) {
 }
 
 export function useSortableSection(resumeData, setResumeData, key, idPrefix) {
+  const section = resumeData[key];
+
   const items = useMemo(
-    () => withStableIds(resumeData[key] || [], idPrefix),
-    [resumeData[key], idPrefix]
+    () => withStableIds(section || [], idPrefix),
+    [section, idPrefix]
   );
 
   const handleDragEnd = ({ canceled, operation }) => {
@@ -78,5 +80,14 @@ export function useSortableSection(resumeData, setResumeData, key, idPrefix) {
       ),
     }));
 
-  return { items, handleDragEnd, addItem, updateItem, removeItem, addPoint, updatePoint, removePoint };
+  return {
+    items,
+    handleDragEnd,
+    addItem,
+    updateItem,
+    removeItem,
+    addPoint,
+    updatePoint,
+    removePoint,
+  };
 }

@@ -1,5 +1,7 @@
 import { createContext, useContext, useState } from "react";
 
+/* eslint-disable react-refresh/only-export-components */
+
 export const LoadingContext = createContext();
 
 export const LoadingProvider = ({children}) => {

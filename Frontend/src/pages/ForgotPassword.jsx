@@ -1,141 +1,143 @@
 import { useState } from "react";
-import AuthCard from "../components/cards/AuthCard";
-import AuthForm from "../components/Form";
-import AuthInput from "../components/Input";
-import AuthButton from "../components/Button";
+import { Link, useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
 
+import AuthCard from "../components/cards/AuthCard";
+import Input from "../components/Input";
+import Button from "../components/Button";
 import {
   forgotPassword,
   verifyResetOtp,
   resetPassword,
 } from "../services/auth.service";
 
-import { useNavigate } from "react-router-dom";
-
 export default function ForgotPassword() {
   const navigate = useNavigate();
-
   const [step, setStep] = useState(1);
-
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
-  const [newPassword, setNewPassword] =
-    useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSendOtp = async (e) => {
-    e.preventDefault();
-
+  const handleSendOtp = async (event) => {
+    event.preventDefault();
+    setLoading(true);
     try {
-      await forgotPassword({
-        email,
-      });
-
+      await forgotPassword({ email });
       setStep(2);
-    } catch (error) {}
+    } catch {
+      // The service surfaces the error toast.
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleResetPassword = async (
-    e
-  ) => {
-    e.preventDefault();
-
+  const handleResetPassword = async (event) => {
+    event.preventDefault();
+    setLoading(true);
     try {
-      await verifyResetOtp({
-        email,
-        otp,
-      });
-
-      await resetPassword({
-        email,
-        otp,
-        newPassword,
-      });
-
+      await verifyResetOtp({ email, otp });
+      await resetPassword({ email, otp, newPassword });
+      toast.success("Password updated. Sign in with your new password.");
       navigate("/login");
-    } catch (error) {}
+    } catch {
+      // The service surfaces the error toast.
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <AuthCard
-      title={
-        step === 1
-          ? "Forgot Password"
-          : "Reset Password"
-      }
+      eyebrow={step === 1 ? "Password reset" : "Choose a new password"}
+      title={step === 1 ? "Forgot your password?" : "Almost back in."}
       subtitle={
         step === 1
-          ? "Enter your email to receive an OTP"
-          : "Enter OTP and set a new password"
+          ? "Enter the email on your account and we'll send a one-time code."
+          : `Enter the code sent to ${email} and choose a new password.`
       }
     >
-      {step === 1 && (
-        <AuthForm
-          fields={[
-            {
-              name: "email",
-              placeholder:
-                "Email address",
-            },
-          ]}
-          values={{ email }}
-          setValues={(values) =>
-            setEmail(values.email)
-          }
-          buttonText="Send OTP"
-          onSubmit={handleSendOtp}
-        />
-      )}
+      <div className="mb-6 flex items-center gap-2">
+        {[1, 2].map((item) => (
+          <span
+            key={item}
+            className={`h-1.5 flex-1 rounded-full transition ${
+              step >= item ? "bg-primary" : "bg-border"
+            }`}
+          />
+        ))}
+      </div>
 
-      {step === 2 && (
-        <form
-          className="space-y-4"
-          onSubmit={handleResetPassword}
-        >
-          <AuthInput
-            value={email}
+      {step === 1 ? (
+        <form onSubmit={handleSendOtp} className="space-y-4">
+          <Input
+            label="Email address"
             type="email"
-            placeholder="Email"
-            onChange={() => {}}
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            required
+            onChange={(event) => setEmail(event.target.value)}
           />
-
-          <AuthInput
+          <Button className="w-full" loading={loading}>
+            Send reset code
+          </Button>
+        </form>
+      ) : (
+        <form onSubmit={handleResetPassword} className="space-y-4">
+          <Input
+            label="Reset code"
             value={otp}
-            placeholder="Enter OTP"
-            onChange={(e) =>
-              setOtp(e.target.value)
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            placeholder="000000"
+            required
+            onChange={(event) =>
+              setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
             }
+            className="text-center font-mono text-xl tracking-[0.4em]"
           />
 
-          <button
-            type="button"
-            className="
-            text-sm
-            text-primary
-            hover:underline
-            "
-            onClick={() =>
-              forgotPassword({ email })
-            }
-          >
-            Resend OTP
-          </button>
+          <div className="flex items-center justify-between text-[11px]">
+            <button
+              type="button"
+              onClick={() => forgotPassword({ email })}
+              className="font-semibold text-primary hover:underline"
+            >
+              Resend code
+            </button>
+            <button
+              type="button"
+              onClick={() => setStep(1)}
+              className="font-semibold text-muted-foreground hover:text-foreground"
+            >
+              Change email
+            </button>
+          </div>
 
-          <AuthInput
+          <Input
+            label="New password"
             value={newPassword}
             type="password"
-            placeholder="New Password"
-            onChange={(e) =>
-              setNewPassword(
-                e.target.value
-              )
-            }
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
+            required
+            onChange={(event) => setNewPassword(event.target.value)}
           />
 
-          <AuthButton>
-            Reset Password
-          </AuthButton>
+          <Button className="w-full" loading={loading}>
+            Update password
+          </Button>
         </form>
       )}
+
+      <p className="mt-6 text-center text-[12px] text-muted-foreground">
+        Remembered it?{" "}
+        <Link to="/login" className="font-bold text-primary hover:underline">
+          Back to sign in
+        </Link>
+      </p>
     </AuthCard>
   );
 }

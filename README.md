@@ -1,6 +1,9 @@
-# Resume Builder AI
+# RAI · Resume Builder AI
 
-> A full-stack AI-powered Resume Builder built with React, FastAPI and PostgreSQL.
+> A full-stack AI resume workspace: ATS scoring, grounded AI rewriting, clean
+> PDF export and profile-aware job matching. Built with React, FastAPI and
+> PostgreSQL, with a warm paper / deep teal design language shared by the app
+> and its transactional email.
 
 **Status:** Active development
 
@@ -36,6 +39,13 @@ All AI endpoints live in the same FastAPI service and call Gemini synchronously
 - `POST /ai/parse-resume` - PDF / DOCX / LaTeX resume parsing and section detection
 - `POST /ai/parse-jd` - structured job-description extraction
 
+### Job Matching
+
+- Live remote listings from public Remotive and Arbeitnow APIs (no API key)
+- Ranked against keywords extracted from the user's resume
+- `GET /jobs/matches` returns match scores, matched skills and a curated fallback
+- Short in-process cache keeps provider traffic low; no queue or worker process
+
 ## Tech Stack
 
 ### Frontend
@@ -69,13 +79,14 @@ job-application automation**.
 
 ```text
 React frontend (Vite)
-   |  auth, resume CRUD, export, AI
+   |  auth, resume CRUD, export, AI, job matches
    v
 FastAPI service  ---TLS + CA------->  Aiven PostgreSQL
    |  JWT httpOnly cookie               users, resumes, resume_data, otp_codes
    |  ownership checks
    |  Jinja2 templates + WeasyPrint (synchronous)
    |  Gemini AI (ATS, suggestions, parsing)
+   |  Remotive + Arbeitnow public APIs (jobs)
    v
 PDF bytes streamed directly to the browser
 ```
@@ -97,15 +108,18 @@ backend/
     schemas/                # Pydantic request/response models
     api/
       deps.py               # cookie JWT dependency
-      routes/               # auth, user, resume, ai
+      routes/               # auth, user, resume, ai, jobs
     services/
       auth_service.py
       resume_service.py
       email_service.py
+      email_templates.py    # RAI branded transactional emails
+      jobs_service.py       # live job boards + profile ranking
       google_service.py
       pdf/                  # HTML -> PDF renderer, layout presets, templates
       ai/                   # Gemini client, prompts, operations
       parsers/              # PDF, DOCX, LaTeX resume parsers
+    schemas/jobs.py         # job listing + match response models
     templates/resume/       # classic.html, modern.html, _macros.html
   alembic/                  # initial schema migration
   certs/ca.pem              # public Aiven project CA
@@ -166,6 +180,19 @@ All error responses use the envelope `{ "success": false, "message": "..." }`.
 | POST | `/ai/parse-resume` (auth, multipart `file`) |
 | POST | `/ai/parse-jd` (auth) |
 
+### Jobs
+
+| Method | Endpoint | Notes |
+| ------ | -------- | ----- |
+| GET | `/jobs/matches` (auth) | Ranks live jobs against a resume |
+
+Query parameters: `resume_id` (optional, defaults to the most recently updated
+resume), `query` (optional free-text filter, max 120 chars) and `limit`
+(1–30, default 12). Listings come from the public Remotive and Arbeitnow APIs,
+are cached in-process (`JOBS_CACHE_SECONDS`) and fall back to a curated set
+when a provider is unavailable. Each job includes `match_score` (0–100) and
+`matched_skills` derived from the resume.
+
 ### Health
 
 | Method | Endpoint |
@@ -217,7 +244,7 @@ GOOGLE_CLIENT_ID=
 # Brevo transactional email (replaces Gmail SMTP)
 BREVO_API_KEY=
 EMAIL_FROM=
-EMAIL_FROM_NAME=Resume Builder
+EMAIL_FROM_NAME=RAI Resume Builder
 # BREVO_API_URL=https://api.brevo.com/v3/smtp/email
 BREVO_VALIDATE_SENDER=true
 
@@ -227,6 +254,11 @@ GEMINI_API_KEY=
 GEMINI_MODEL=gemini-2.0-flash
 AI_RATE_LIMIT=30
 AI_RATE_WINDOW_SECONDS=60
+
+# Job matching (public boards, in-process cache)
+JOBS_TIMEOUT_SECONDS=8
+JOBS_CACHE_SECONDS=600
+
 PDF_CONCURRENCY=2
 PDF_TIMEOUT_MS=15000
 PDF_ENGINE=auto

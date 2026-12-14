@@ -1,4 +1,3 @@
-import React from "react";
 import { DragDropProvider } from "@dnd-kit/react";
 import { useSortable, isSortable } from "@dnd-kit/react/sortable";
 import { GripVertical, Eye, EyeOff } from "lucide-react";
@@ -19,8 +18,6 @@ function SortableSidebarTab({
   setActiveSection,
   toggleVisibility,
 }) {
-  // useSortable in @dnd-kit/react doesn't return `styles`/`transform` —
-  // positioning during drag is handled internally via `ref`.
   const { ref, handleRef, isDragging } = useSortable({ id, index });
 
   const displayLabel = id.charAt(0).toUpperCase() + id.slice(1);
@@ -30,42 +27,46 @@ function SortableSidebarTab({
     <div
       ref={ref}
       style={{ zIndex: isDragging ? 30 : 1 }}
-      className={`group cursor-pointer flex justify-between w-full rounded-xl mb-2 transition-all duration-200 ${
+      className={`group mb-1.5 flex w-full cursor-pointer items-center justify-between rounded-xl text-sm transition-all ${
         isActive
-          ? "bg-primary text-white shadow-md shadow-primary/20"
-          : "text-foreground hover:bg-primary/20"
-      } ${!visible && !isActive ? "opacity-40" : ""} ${
-        isDragging ? "opacity-60 shadow-xl" : ""
+          ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25"
+          : "text-foreground hover:bg-surface"
+      } ${!visible && !isActive ? "opacity-50" : ""} ${
+        isDragging ? "opacity-70 shadow-lg" : ""
       }`}
       onClick={() => setActiveSection(id)}
     >
       <button
         type="button"
-        className={`text-left pl-3 pt-3 pb-3 font-medium rounded-xl select-none text-sm transition-all ${
+        className={`select-none rounded-xl py-2.5 pl-3 text-left text-[12px] font-semibold transition-all ${
           !visible ? "line-through opacity-70" : ""
         }`}
       >
         {displayLabel}
       </button>
 
-      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150 bg-inherit pl-2 rounded-xl">
+      <div className="flex items-center gap-0.5 rounded-xl pl-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
         <button
           type="button"
-          onClick={(e) => {
-            e.stopPropagation();
+          onClick={(event) => {
+            event.stopPropagation();
             toggleVisibility(id);
           }}
-          className="p-1.5 rounded-lg transition-colors hover:bg-primary/20 text-muted-foreground hover:text-foreground"
-          title={visible ? "Hide Section" : "Show Section"}
+          className={`rounded-lg p-1.5 transition-colors hover:bg-foreground/10 ${
+            isActive ? "text-primary-foreground/70" : "text-muted-foreground"
+          }`}
+          title={visible ? "Hide section" : "Show section"}
         >
-          {visible ? <Eye size={15} /> : <EyeOff size={15} />}
+          {visible ? <Eye size={14} /> : <EyeOff size={14} />}
         </button>
 
         <div
           ref={handleRef}
-          className="p-1.5 rounded-lg transition-colors hover:bg-primary/20 text-muted-foreground hover:text-foreground"
+          className={`cursor-grab rounded-lg p-1.5 transition-colors hover:bg-foreground/10 ${
+            isActive ? "text-primary-foreground/70" : "text-muted-foreground"
+          }`}
         >
-          <GripVertical size={15} />
+          <GripVertical size={14} />
         </div>
       </div>
     </div>
@@ -86,7 +87,6 @@ export default function ResumeSidebar({
     const { source } = event.operation;
     if (!isSortable(source)) return;
 
-    // Correct path: initialIndex/index live directly on `source`, not `source.sortable`.
     const { initialIndex, index } = source;
     if (initialIndex === index) return;
 
@@ -97,7 +97,6 @@ export default function ResumeSidebar({
       updated.splice(index, 0, moved);
       return { ...prev, section_order: updated };
     });
-    console.log("sorted");
   };
 
   const toggleVisibility = (id) => {
@@ -105,21 +104,21 @@ export default function ResumeSidebar({
       const current = prev?.section_order || DEFAULT_ORDER;
       return {
         ...prev,
-        section_order: current.map((sec) =>
-          sec.id === id ? { ...sec, visible: !sec.visible } : sec
+        section_order: current.map((section) =>
+          section.id === id ? { ...section, visible: !section.visible } : section
         ),
       };
     });
   };
 
   return (
-    <div className="bg-card border rounded-2xl p-4 w-full">
+    <div className="w-full rounded-2xl border border-border bg-card p-2.5">
       <button
         type="button"
-        className={`w-full text-left p-3 font-medium rounded-xl text-sm transition-all mb-2 ${
+        className={`mb-1.5 w-full rounded-xl p-2.5 text-left text-[12px] font-semibold transition-all ${
           activeSection === "basics"
-            ? "bg-primary text-white shadow-md shadow-primary/20"
-            : "text-foreground hover:bg-primary/20"
+            ? "bg-primary text-primary-foreground shadow-sm shadow-primary/25"
+            : "text-foreground hover:bg-surface"
         }`}
         onClick={() => setActiveSection("basics")}
       >

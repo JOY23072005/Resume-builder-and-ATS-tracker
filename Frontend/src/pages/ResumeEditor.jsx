@@ -1,171 +1,241 @@
-import { useEffect, useState,useRef } from "react";
-import { useParams } from "react-router-dom";
-
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
 import {
-  getResumeById,
-  updateResume,
-  exportToPdf,
-} from "../services/resume.service";
+  ArrowLeft,
+  Check,
+  CloudOff,
+  Download,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 
+import { getResumeById, updateResume, exportToPdf } from "../services/resume.service";
 import ResumeSidebar from "../components/resume/ResumeSidebar";
+import AiStudio from "../components/resume/AiStudio";
 
 import BasicsSection from "../components/resume/sections/BasicsSection";
 import EducationSection from "../components/resume/sections/EducationSection";
 import ExperienceSection from "../components/resume/sections/ExperienceSection";
 import ProjectSection from "../components/resume/sections/ProjectSection";
 import SkillSection from "../components/resume/sections/SkillSection";
+import AchievementsSection from "../components/resume/sections/AchievementsSection";
 
 import ResumePreview from "../components/resume/ResumePreview";
-import AchievementsSection from "../components/resume/sections/AchievementsSection";
 import ResumeSettings from "../components/resume/ResumeSettings";
+import LoadingScreen from "../components/layout/LoadingScreen";
 import { useLoading } from "../context/LoadingContext";
 
-export default function ResumeEditor() {
+function SaveStatus({ status }) {
+  if (status === "saving") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+        <Loader2 size={12} className="animate-spin" />
+        Saving…
+      </span>
+    );
+  }
+  if (status === "error") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-500">
+        <CloudOff size={12} />
+        Not saved
+      </span>
+    );
+  }
+  if (status === "saved") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary">
+        <Check size={12} />
+        Saved
+      </span>
+    );
+  }
+  return (
+    <span className="text-[11px] font-semibold text-muted-foreground">
+      Autosave on
+    </span>
+  );
+}
 
+export default function ResumeEditor() {
   const { id } = useParams();
-  const token = localStorage.getItem("token");
-  const [resumeData, setResumeData] = useState(null);
-  const [saved,setSaved] = useState("");
   const { startLoading, stopLoading } = useLoading();
 
+  const [resumeData, setResumeData] = useState(null);
+  const [status, setStatus] = useState("idle");
   const [activeSection, setActiveSection] = useState("basics");
-
   const firstLoad = useRef(true);
-  
-  useEffect(() => {
-    loadResume();
-  }, []);
 
   useEffect(() => {
+    let active = true;
+    getResumeById(id)
+      .then((res) => {
+        if (active) setResumeData(res?.data?.resume ?? null);
+      })
+      .catch(() => {
+        if (active) setStatus("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
-    if (!resumeData)
-      return;
+  useEffect(() => {
+    if (!resumeData) return undefined;
 
     if (firstLoad.current) {
-
       firstLoad.current = false;
-
-      return;
-
+      return undefined;
     }
 
-    setSaved("Saving...");
-
+    setStatus("saving");
     const timer = setTimeout(async () => {
-
-      await updateResume(id, resumeData);
-
-      setSaved("Saved");
-
-    }, 2000);
+      try {
+        await updateResume(id, resumeData);
+        setStatus("saved");
+      } catch {
+        setStatus("error");
+      }
+    }, 1200);
 
     return () => clearTimeout(timer);
+  }, [resumeData, id]);
 
-  }, [resumeData]);
-
-  const loadResume = async () => {
-
-    const res = await getResumeById(id,token);
-    setResumeData(res.data.resume);
-
-  };
-
-  const handleExport = async () => {
-
-    startLoading("Generating PDF...");
-
+  const handleExport = useCallback(async () => {
+    startLoading("Generating PDF…");
     try {
-
-      const filename = `${resumeData.title || "resume"}.pdf`;
-
-      await exportToPdf(id, filename);
-
+      await exportToPdf(id, `${resumeData?.title || "resume"}.pdf`);
     } catch {
-
-      // exportToPdf already surfaces the error through a toast.
-
+      // exportToPdf surfaces its own toast.
     } finally {
-
       stopLoading();
-
     }
+  }, [id, resumeData?.title, startLoading, stopLoading]);
 
-  };
+  const handleSave = useCallback(async () => {
+    if (!resumeData) return;
+    setStatus("saving");
+    try {
+      await updateResume(id, resumeData);
+      setStatus("saved");
+    } catch {
+      setStatus("error");
+    }
+  }, [id, resumeData]);
 
-  if (!resumeData)
-    return <h1>Loading...</h1>;
+  if (!resumeData) {
+    return <LoadingScreen label="Opening your resume" />;
+  }
 
   return (
-    <div className="grid grid-cols-12 gap-6 p-6">
+    <div className="border-b border-border bg-surface/30">
+      <div className="container-page flex flex-wrap items-center justify-between gap-3 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            to="/dashboard"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border bg-card text-muted-foreground transition hover:text-foreground"
+            aria-label="Back to dashboard"
+          >
+            <ArrowLeft size={15} />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-extrabold">{resumeData.title}</h1>
+            <div className="mt-0.5 flex items-center gap-3">
+              <SaveStatus status={status} />
+              <span className="h-1 w-1 rounded-full bg-border" />
+              <span className="text-[11px] text-muted-foreground">
+                {resumeData.template || "classic"} template
+              </span>
+            </div>
+          </div>
+        </div>
 
-      {/* Sidebar */}
-      <div className="col-span-12 md:col-span-6 lg:col-span-2">
-        <ResumeSidebar
-          activeSection={activeSection}
-          setActiveSection={setActiveSection}
-          resumeData={resumeData}
-          setResumeData={setResumeData}
-        />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSave}
+            className="hidden rounded-full border border-border bg-card px-4 py-2 text-xs font-bold transition hover:border-primary/40 sm:inline-flex"
+          >
+            Save now
+          </button>
+          <button
+            type="button"
+            onClick={handleExport}
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-sm shadow-primary/20 transition hover:bg-primary/90"
+          >
+            <Download size={13} />
+            Export PDF
+          </button>
+        </div>
       </div>
 
-      {/* Form */}
-      <div className="col-span-12 md:col-span-6 lg:col-span-4">
-
-        {activeSection === "basics" && (
-          <BasicsSection
+      <div className="container-page grid gap-5 pb-16 pt-6 lg:grid-cols-[210px_minmax(0,1fr)_minmax(0,1.05fr)]">
+        <aside className="lg:sticky lg:top-[92px] lg:self-start">
+          <div className="flex items-center gap-2 px-1 pb-3">
+            <Sparkles size={13} className="text-primary" />
+            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              Sections
+            </span>
+          </div>
+          <ResumeSidebar
+            activeSection={activeSection}
+            setActiveSection={setActiveSection}
             resumeData={resumeData}
             setResumeData={setResumeData}
           />
-        )}
+        </aside>
 
-        {activeSection === "education" && (
-          <EducationSection
+        <div className="min-w-0 space-y-5">
+          <div className="rounded-3xl border border-border bg-card p-5">
+            {activeSection === "basics" && (
+              <BasicsSection resumeData={resumeData} setResumeData={setResumeData} />
+            )}
+            {activeSection === "education" && (
+              <EducationSection resumeData={resumeData} setResumeData={setResumeData} />
+            )}
+            {activeSection === "experience" && (
+              <ExperienceSection resumeData={resumeData} setResumeData={setResumeData} />
+            )}
+            {activeSection === "projects" && (
+              <ProjectSection resumeData={resumeData} setResumeData={setResumeData} />
+            )}
+            {activeSection === "skills" && (
+              <SkillSection resumeData={resumeData} setResumeData={setResumeData} />
+            )}
+            {activeSection === "achievements" && (
+              <AchievementsSection
+                resumeData={resumeData}
+                setResumeData={setResumeData}
+              />
+            )}
+
+            <ResumeSettings
+              resumeData={resumeData}
+              setResumeData={setResumeData}
+              onExport={handleExport}
+              onSave={handleSave}
+              saved=""
+            />
+          </div>
+
+          <AiStudio
+            resumeId={id}
             resumeData={resumeData}
             setResumeData={setResumeData}
           />
-        )}
+        </div>
 
-        {activeSection === "experience" && (
-          <ExperienceSection
-            resumeData={resumeData}
-            setResumeData={setResumeData}
-          />
-        )}
-
-        {activeSection === "projects" && (
-          <ProjectSection
-            resumeData={resumeData}
-            setResumeData={setResumeData}
-          />
-        )}
-
-        {activeSection === "skills" && (
-          <SkillSection
-            resumeData={resumeData}
-            setResumeData={setResumeData}
-          />
-        )}
-
-        {activeSection === "achievements" && (
-          <AchievementsSection
-            resumeData={resumeData}
-            setResumeData={setResumeData}
-          />
-        )}
-        <ResumeSettings
-          resumeData={resumeData}
-          setResumeData={setResumeData}
-          onExport={handleExport}
-          onSave={() => updateResume(id, resumeData)}
-          saved={saved}
-        />
-      </div>
-
-      {/* Preview */}
-      <div className="col-span-12 lg:col-span-6">
-        <ResumePreview
-          data={resumeData}
-        />
+        <div className="min-w-0 lg:sticky lg:top-[92px] lg:self-start">
+          <div className="mb-3 flex items-center justify-between px-1">
+            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+              Live preview
+            </span>
+            <span className="text-[10px] text-muted-foreground">A4 · PDF ready</span>
+          </div>
+          <div className="max-h-[calc(100vh-140px)] overflow-auto rounded-3xl border border-border bg-surface/60 p-3">
+            <ResumePreview data={resumeData} />
+          </div>
+        </div>
       </div>
     </div>
   );
