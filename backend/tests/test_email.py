@@ -1,81 +1,112 @@
+import json
+
+import httpx
 import pytest
-from aiosmtplib.errors import SMTPAuthenticationError, SMTPServerDisconnected
 
 from app.core.config import Settings
 from app.services import email_service
 
 
 def make_settings(**overrides) -> Settings:
-    values = {"_env_file": None, "email_user": None, "email_pass": None}
+    values = {
+        "_env_file": None,
+        "brevo_api_key": None,
+        "email_from": None,
+    }
     values.update(overrides)
     return Settings(**values)
 
 
-async def test_send_email_skips_when_smtp_is_not_configured(monkeypatch):
-    async def unexpected(*args, **kwargs):
-        raise AssertionError("SMTP should not be contacted when unconfigured")
+def configured_settings(**overrides) -> Settings:
+    values = {
+        "brevo_api_key": "xkeysib-test-key",
+        "email_from": "sender@example.com",
+        "email_from_name": "Resume Builder",
+        "brevo_api_url": "https://brevo.test/v3/smtp/email",
+    }
+    values.update(overrides)
+    return make_settings(**values)
 
-    monkeypatch.setattr(email_service.aiosmtplib, "send", unexpected)
+
+def install_client(monkeypatch, handler) -> None:
+    def fake_client() -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler), timeout=1)
+
+    monkeypatch.setattr(email_service, "_client", fake_client)
+
+
+async def test_send_email_skips_when_brevo_is_not_configured(monkeypatch):
+    def unexpected():
+        raise AssertionError("Brevo should not be contacted when unconfigured")
+
+    monkeypatch.setattr(email_service, "_client", unexpected)
     await email_service.send_email(
         "to@example.com", "Subject", "<p>Hi</p>", make_settings()
     )
 
 
-async def test_send_email_uses_configured_transport(monkeypatch):
+async def test_send_email_posts_the_brevo_payload(monkeypatch):
     captured: dict = {}
 
-    async def fake_send(message, **kwargs):
-        captured["message"] = message
-        captured["kwargs"] = kwargs
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["url"] = str(request.url)
+        captured["api_key"] = request.headers.get("api-key")
+        captured["content_type"] = request.headers.get("content-type")
+        captured["payload"] = json.loads(request.content)
+        return httpx.Response(201, json={"messageId": "<test@brevo>"})
 
-    monkeypatch.setattr(email_service.aiosmtplib, "send", fake_send)
-    settings = make_settings(
-        email_user="sender@example.com",
-        email_pass="app-password",
-        smtp_host="smtp.example.com",
-        smtp_port=465,
-    )
-
+    install_client(monkeypatch, handler)
     await email_service.send_email(
-        "to@example.com", "Subject", "<p>Hi</p>", settings
+        "to@example.com", "Subject", "<p>Hi</p>", configured_settings()
     )
 
-    assert captured["kwargs"]["hostname"] == "smtp.example.com"
-    assert captured["kwargs"]["port"] == 465
-    assert captured["kwargs"]["use_tls"] is True
-    assert captured["kwargs"]["start_tls"] is False
-    assert captured["kwargs"]["timeout"] == email_service.SMTP_TIMEOUT_SECONDS
-    assert captured["message"]["To"] == "to@example.com"
-    assert captured["message"]["Subject"] == "Subject"
+    assert captured["url"] == "https://brevo.test/v3/smtp/email"
+    assert captured["api_key"] == "xkeysib-test-key"
+    assert captured["content_type"] == "application/json"
+    assert captured["payload"] == {
+        "sender": {"name": "Resume Builder", "email": "sender@example.com"},
+        "to": [{"email": "to@example.com"}],
+        "subject": "Subject",
+        "htmlContent": "<p>Hi</p>",
+    }
 
 
-async def test_send_email_wraps_smtp_disconnects(monkeypatch):
-    async def fail(*args, **kwargs):
-        raise SMTPServerDisconnected("Unexpected EOF received")
+async def test_send_email_wraps_network_errors(monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("connection refused", request=request)
 
-    monkeypatch.setattr(email_service.aiosmtplib, "send", fail)
-    settings = make_settings(
-        email_user="sender@example.com", email_pass="app-password"
-    )
-
+    install_client(monkeypatch, handler)
     with pytest.raises(email_service.EmailDeliveryError):
         await email_service.send_email(
-            "to@example.com", "Subject", "<p>Hi</p>", settings
+            "to@example.com", "Subject", "<p>Hi</p>", configured_settings()
         )
 
 
-async def test_send_email_wraps_authentication_failures(monkeypatch):
-    async def fail(*args, **kwargs):
-        raise SMTPAuthenticationError(
-            535, b"5.7.8 Username and Password not accepted"
+async def test_send_email_wraps_provider_rejections(monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            401, json={"code": "unauthorized", "message": "Key not found"}
         )
 
-    monkeypatch.setattr(email_service.aiosmtplib, "send", fail)
-    settings = make_settings(
-        email_user="sender@example.com", email_pass="bad-app-password"
-    )
-
+    install_client(monkeypatch, handler)
     with pytest.raises(email_service.EmailDeliveryError):
         await email_service.send_email(
-            "to@example.com", "Subject", "<p>Hi</p>", settings
+            "to@example.com", "Subject", "<p>Hi</p>", configured_settings()
         )
+
+
+async def test_send_email_never_logs_the_api_key(monkeypatch, caplog):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400, json={"code": "invalid_parameter", "message": "Bad sender"}
+        )
+
+    install_client(monkeypatch, handler)
+    with caplog.at_level("ERROR"):
+        with pytest.raises(email_service.EmailDeliveryError):
+            await email_service.send_email(
+                "to@example.com", "Subject", "<p>Hi</p>", configured_settings()
+            )
+
+    assert "xkeysib-test-key" not in caplog.text
+    assert "Bad sender" in caplog.text

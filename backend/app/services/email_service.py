@@ -1,47 +1,77 @@
-"""Email delivery through Gmail SMTP (aiosmtplib)."""
+"""Email delivery through the Brevo transactional API."""
 
-import asyncio
 import logging
-from email.message import EmailMessage
+from typing import Any
 
-import aiosmtplib
+import httpx
 
 from app.core.config import Settings
 
 logger = logging.getLogger(__name__)
 
-SMTP_TIMEOUT_SECONDS = 10
+EMAIL_TIMEOUT_SECONDS = 10
 
 
 class EmailDeliveryError(RuntimeError):
-    """Raised when the SMTP server rejects or drops a message."""
+    """Raised when the email provider rejects or drops a message."""
+
+
+def _client() -> httpx.AsyncClient:
+    return httpx.AsyncClient(timeout=EMAIL_TIMEOUT_SECONDS)
+
+
+def _provider_error(response: httpx.Response) -> str:
+    try:
+        payload: Any = response.json()
+    except ValueError:
+        return response.text[:200]
+    if isinstance(payload, dict):
+        message = payload.get("message") or payload.get("error")
+        code = payload.get("code")
+        if message:
+            return f"{code}: {message}" if code else str(message)
+    return response.text[:200]
 
 
 async def send_email(to: str, subject: str, html: str, settings: Settings) -> None:
-    """Send an HTML email. When SMTP is not configured, log and skip (dev)."""
-    if not settings.email_user or not settings.email_pass:
-        logger.warning("SMTP not configured; skipping email to %s (%s)", to, subject)
+    """Send an HTML email through Brevo. When not configured, log and skip (dev)."""
+    if not settings.brevo_api_key or not settings.email_from:
+        logger.warning(
+            "Brevo not configured (BREVO_API_KEY/EMAIL_FROM); skipping email to %s (%s)",
+            to,
+            subject,
+        )
         return
 
-    message = EmailMessage()
-    message["From"] = settings.email_from or settings.email_user
-    message["To"] = to
-    message["Subject"] = subject
-    message.set_content(html, subtype="html")
+    payload = {
+        "sender": {
+            "name": settings.email_from_name,
+            "email": settings.email_from,
+        },
+        "to": [{"email": to}],
+        "subject": subject,
+        "htmlContent": html,
+    }
+    headers = {
+        "api-key": settings.brevo_api_key,
+        "accept": "application/json",
+        "content-type": "application/json",
+    }
 
-    use_tls = settings.smtp_port == 465
     try:
-        await aiosmtplib.send(
-            message,
-            hostname=settings.smtp_host,
-            port=settings.smtp_port,
-            username=settings.email_user,
-            password=settings.email_pass,
-            use_tls=use_tls,
-            start_tls=not use_tls,
-            timeout=SMTP_TIMEOUT_SECONDS,
-        )
-    except (aiosmtplib.errors.SMTPException, OSError, asyncio.TimeoutError) as exc:
-        # Never log credentials; the exception text only describes the SMTP state.
-        logger.error("SMTP delivery failed (%s): %s", type(exc).__name__, exc)
+        async with _client() as client:
+            response = await client.post(
+                settings.brevo_api_url, json=payload, headers=headers
+            )
+    except httpx.HTTPError as exc:
+        # Never log the API key or request headers.
+        logger.error("Brevo request failed (%s): %s", type(exc).__name__, exc)
         raise EmailDeliveryError("Unable to send email right now") from exc
+
+    if response.is_error:
+        logger.error(
+            "Brevo rejected the email (%s): %s",
+            response.status_code,
+            _provider_error(response),
+        )
+        raise EmailDeliveryError("Unable to send email right now")

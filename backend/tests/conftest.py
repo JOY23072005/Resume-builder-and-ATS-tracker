@@ -14,8 +14,8 @@ def settings(tmp_path) -> Settings:
         jwt_secret="test-secret-key-that-is-long-enough-for-hs256",
         client_url="http://localhost:5173",
         google_client_id="test-client-id",
-        email_user=None,
-        email_pass=None,
+        brevo_api_key=None,
+        email_from=None,
         gemini_api_key=None,
         auto_create_tables=True,
     )

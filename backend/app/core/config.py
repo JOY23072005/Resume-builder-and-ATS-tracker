@@ -52,12 +52,11 @@ class Settings(BaseSettings):
     jwt_cookie_name: str = "jwt"
     google_client_id: str | None = None
 
-    # Email
-    email_user: str | None = None
-    email_pass: str | None = None
-    smtp_host: str = "smtp.gmail.com"
-    smtp_port: int = 465
+    # Email (Brevo transactional API)
+    brevo_api_key: str | None = None
+    brevo_api_url: str = "https://api.brevo.com/v3/smtp/email"
     email_from: str | None = None
+    email_from_name: str = "Resume Builder"
 
     # AI
     gemini_api_key: str | None = None
