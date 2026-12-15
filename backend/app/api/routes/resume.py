@@ -13,6 +13,7 @@ from app.core.config import Settings
 from app.models.user import User
 from app.schemas.resume import (
     ResumeCreateRequest,
+    ResumePreviewRequest,
     ResumeRecord,
     ResumeSummary,
     ResumeUpdateRequest,
@@ -20,7 +21,8 @@ from app.schemas.resume import (
 )
 from app.services import resume_service
 from app.services.pdf import render_resume_pdf
-from app.services.pdf.templates import pdf_filename
+from app.services.pdf.specimen import SAMPLE_RESUME
+from app.services.pdf.templates import pdf_filename, render_resume_html
 
 logger = logging.getLogger(__name__)
 
@@ -151,3 +153,33 @@ async def export_resume(
             "Cache-Control": "private, no-store",
         },
     )
+
+
+@router.post("/preview")
+async def preview_resume(
+    payload: ResumePreviewRequest | None = None,
+    user: User = Depends(get_current_user),
+):
+    """Render the exporter's own HTML for the in-app preview.
+
+    With a ``resume`` payload this is the live editor preview of the draft being
+    edited; without one it is the fixed sample the design dialog compares
+    designs on. Either way the markup comes from the PDF renderer, so the
+    preview cannot drift from the exported file.
+    """
+    if payload is not None and payload.resume:
+        data = dict(payload.resume)
+    else:
+        data = dict(SAMPLE_RESUME)
+
+    if payload is not None and payload.template:
+        data["template"] = payload.template
+    if payload is not None and payload.density:
+        data["density"] = payload.density
+
+    return Response(
+        content=render_resume_html(data),
+        media_type="text/html",
+        headers={"Cache-Control": "private, no-store"},
+    )
+

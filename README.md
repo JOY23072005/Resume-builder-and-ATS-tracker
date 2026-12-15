@@ -24,6 +24,11 @@
 - Create, edit, list and delete resumes
 - Multiple resumes per user
 - Classic and Modern templates with compact / comfortable / spacious density
+- **PDF-accurate previews** - the editor pane renders your draft with the
+  exporter's own HTML, so edits show up in the real layout
+- **Design & export dialog** - "Continue & export" compares each
+  template/density on a fixed sample resume, then saves that design and exports
+  the PDF exactly as previewed
 - Public resume sharing by slug (opt-in)
 - **Synchronous PDF export** via HTML -> PDF (WeasyPrint, xhtml2pdf fallback)
 - Ownership checks on every read/write/export endpoint
@@ -168,7 +173,14 @@ All error responses use the envelope `{ "success": false, "message": "..." }`.
 | DELETE | `/resume/{id}` (auth) | Delete resume |
 | PATCH | `/resume/{id}/public` (auth) | Toggle public visibility |
 | GET | `/resume/r/{slug}` | Public resume (no auth) |
+| POST | `/resume/preview` (auth) | HTML for the in-app preview (same renderer as the PDF) |
 | POST | `/resume/{id}/export` (auth) | Streams `application/pdf` bytes |
+
+`/resume/preview` returns the HTML the PDF exporter would produce. Send a
+`resume` payload to preview an unsaved editor draft; omit it to render the fixed
+sample resume the design dialog shows. `template` (`classic`/`modern`) and
+`density` (`compact`/`comfortable`/`spacious`) override the design; unknown
+values are rejected with `422`.
 
 ### AI
 
@@ -209,6 +221,7 @@ when a provider is unavailable. Each job includes `match_score` (0–100) and
 - Ownership checks scope every resume read/write/export/AI call to its owner
 - Google ID token verification via `google-auth`
 - Resume templates HTML-escape all user data
+- Preview HTML is rendered inside a sandboxed iframe without script permission
 - Uploaded parser files are capped at 10 MB and parsed in memory
 - AI endpoints are rate-limited per user with an in-process sliding window
 

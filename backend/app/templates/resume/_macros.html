@@ -57,8 +57,19 @@
   {%- endfor -%}
 {%- endmacro %}
 
-{% macro render_education(education) -%}
+{% macro render_education(education, variant="default") -%}
   {%- for edu in education if edu -%}
+    {%- if variant == "stacked" -%}
+<div class="entry">
+  <div class="entry-title">{{ edu.degree|e }}{% if edu.college %} - {{ edu.college|e }}{% endif %}</div>
+  {%- if edu.startDate or edu.endDate %}
+  <div class="entry-sub">{{ edu.startDate|format_date }} - {{ (edu.endDate|format_date) if edu.endDate else "Present" }}</div>
+  {%- endif %}
+  {%- if edu.scoreType and edu.score %}
+  <div class="entry-sub">{{ edu.scoreType|e }}: {{ edu.score|e }}</div>
+  {%- endif %}
+</div>
+    {%- else -%}
 <div class="entry">
   <table class="entry-header">
     <tr>
@@ -72,6 +83,7 @@
   <p class="entry-sub">{{ edu.scoreType|e }}: {{ edu.score|e }}</p>
   {%- endif %}
 </div>
+    {%- endif -%}
   {%- endfor -%}
 {%- endmacro %}
 

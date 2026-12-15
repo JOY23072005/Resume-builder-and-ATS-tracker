@@ -66,6 +66,19 @@ export const deleteResume = async (id) => {
   }
 };
 
+// The backend renders the preview with the same Jinja templates as the PDF
+// export, so the preview cannot drift from the downloaded file. Sending a
+// `resume` previews a live editor draft; omitting it previews the fixed sample.
+export const renderResumePreview = async ({ template, density, resume } = {}) => {
+  const res = await api.post(
+    "/resume/preview",
+    { template, density, resume },
+    { responseType: "text" }
+  );
+
+  return typeof res.data === "string" ? res.data : String(res.data);
+};
+
 export const exportToPdf = async (id, filename = "resume.pdf") => {
   try {
     const res = await api.post(`/resume/${id}/export`, null, {

@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -26,6 +26,20 @@ class ResumeUpdateRequest(BaseModel):
 
 class ResumeVisibilityRequest(BaseModel):
     is_public: bool
+
+
+class ResumePreviewRequest(BaseModel):
+    """Input for the in-app preview.
+
+    ``resume`` swaps in a live editor draft (the editor preview); leaving it out
+    renders the fixed sample resume the design dialog shows. ``template`` and
+    ``density`` override the payload's own design, so unsaved choices can be
+    previewed. Both paths use the PDF exporter's templates.
+    """
+
+    template: Literal["classic", "modern"] | None = None
+    density: Literal["compact", "comfortable", "spacious"] | None = None
+    resume: dict[str, Any] | None = None
 
 
 class ResumeSummary(BaseModel):
