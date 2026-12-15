@@ -388,6 +388,32 @@ If the backend rejects the credential it now answers `401` with
 `Google sign-in could not be verified` (previously a generic `500`), and the
 server log records the underlying `google-auth` error.
 
+### Sign-in fails with "Token used too early ... check your clock" in the log
+
+The Google popup completes (account chooser, consent, credential) and
+`POST /auth/google` still answers `401`, while the log shows:
+
+```
+Google credential rejected (InvalidValue): Token used too early, 1797361030 < 1797361032
+```
+
+The computer is only seconds behind Google — but `google-auth` compares the
+token's `iat` claim with **zero tolerance** by default, so even a 1–3 second lag
+is enough. The verifier now passes `clock_skew_in_seconds=60`
+(`app/services/google_service.py`), which is safe because Google ID tokens are
+valid for an hour. Enabling OS time sync is still worthwhile so certificates and
+other signed requests stay healthy:
+
+```powershell
+Set-Service w32time -StartupType Automatic
+Start-Service w32time
+w32tm /resync /force   # Administrator PowerShell
+```
+
+Note that the `[GSI_LOGGER]: The given origin is not allowed` message and a `403`
+on `accounts.google.com/gsi/button` can appear while sign-in works anyway; the
+`POST /auth/google` status in the Network tab is the result that matters.
+
 ### OTP email returns 502 / "Unable to send email right now"
 
 The API returns `502` and deletes the unsent OTP when Brevo delivery fails, so a
