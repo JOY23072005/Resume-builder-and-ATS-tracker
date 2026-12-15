@@ -117,12 +117,12 @@ export default function ResumeEditor() {
   }, [id, resumeData?.title, startLoading, stopLoading]);
 
   // Saving first is what makes the downloaded PDF match the preview: the export
-  // endpoint renders from the stored template and density.
+  // endpoint renders from the stored template, density and accent.
   const handleDesignExport = useCallback(
-    async ({ template, density }) => {
+    async ({ template, density, accent }) => {
       if (!resumeData) return false;
 
-      const next = { ...resumeData, template, density };
+      const next = { ...resumeData, template, density, accent };
       setResumeData(next);
       setStatus("saving");
 

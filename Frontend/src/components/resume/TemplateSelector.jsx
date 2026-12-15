@@ -4,8 +4,8 @@ import { usePreviewHtml } from "../../hooks/usePreviewHtml";
 import ResumePage from "./ResumePage";
 import { TEMPLATES } from "./designOptions";
 
-function TemplateThumb({ template, density }) {
-  const { html, failed } = usePreviewHtml({ template, density });
+function TemplateThumb({ template, density, accent }) {
+  const { html, failed } = usePreviewHtml({ template, density, accent });
 
   if (!html || failed) {
     return <div className="h-24 animate-pulse bg-surface" />;
@@ -21,7 +21,7 @@ function TemplateThumb({ template, density }) {
   );
 }
 
-export default function TemplateSelector({ value, density, onChange }) {
+export default function TemplateSelector({ value, density, accent, onChange }) {
   return (
     <div>
       <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
@@ -44,7 +44,7 @@ export default function TemplateSelector({ value, density, onChange }) {
               }`}
             >
               <div className="relative block overflow-hidden rounded-xl border border-border bg-white">
-                <TemplateThumb template={template.id} density={density} />
+                <TemplateThumb template={template.id} density={density} accent={accent} />
                 {selected && (
                   <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground">
                     <Check size={11} />

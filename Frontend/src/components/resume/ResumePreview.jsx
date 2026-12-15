@@ -1,7 +1,11 @@
 import { Loader2 } from "lucide-react";
 
 import { usePreviewHtml } from "../../hooks/usePreviewHtml";
-import { DEFAULT_DENSITY, DEFAULT_TEMPLATE } from "./designOptions";
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_DENSITY,
+  DEFAULT_TEMPLATE,
+} from "./designOptions";
 import ResumePage from "./ResumePage";
 
 /**
@@ -11,7 +15,8 @@ import ResumePage from "./ResumePage";
 export default function ResumePreview({ data }) {
   const template = data?.template || DEFAULT_TEMPLATE;
   const density = data?.density || DEFAULT_DENSITY;
-  const { html, failed } = usePreviewHtml({ template, density, resume: data });
+  const accent = data?.accent || DEFAULT_ACCENT;
+  const { html, failed } = usePreviewHtml({ template, density, accent, resume: data });
 
   return (
     <div className="mx-auto w-full max-w-[820px] overflow-hidden rounded-xl border border-border bg-white shadow-soft">

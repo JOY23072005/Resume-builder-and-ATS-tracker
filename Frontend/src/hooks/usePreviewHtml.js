@@ -2,23 +2,23 @@ import { useEffect, useState } from "react";
 
 import { renderResumePreview } from "../services/resume.service";
 
-// Sample renders are design-only, so one request per template/density pair
-// serves every thumbnail and the design dialog's preview pane.
+// Sample renders are design-only, so one request per template/density/accent
+// combination serves every thumbnail and the design dialog's preview pane.
 const cache = new Map();
 const pending = new Map();
 
 // Keeps the live editor preview from firing a render on every keystroke.
 const LIVE_DEBOUNCE_MS = 250;
 
-function loadSpecimen(template, density) {
-  const key = `${template}|${density}`;
+function loadSpecimen(template, density, accent) {
+  const key = `${template}|${density}|${accent}`;
   const cached = cache.get(key);
   if (cached) return Promise.resolve(cached);
 
   const inFlight = pending.get(key);
   if (inFlight) return inFlight;
 
-  const request = renderResumePreview({ template, density })
+  const request = renderResumePreview({ template, density, accent })
     .then((html) => {
       cache.set(key, html);
       return html;
@@ -35,9 +35,9 @@ function loadSpecimen(template, density) {
  * Pass `resume` to preview the draft being edited (the editor pane). Leave it
  * out to preview the fixed sample resume the design dialog compares designs on.
  */
-export function usePreviewHtml({ template, density, resume } = {}) {
+export function usePreviewHtml({ template, density, accent, resume } = {}) {
   const live = resume !== undefined;
-  const key = `${live ? "live" : "sample"}|${template}|${density}`;
+  const key = `${live ? "live" : "sample"}|${template}|${density}|${accent}`;
   const [preview, setPreview] = useState({ key: "", html: "", failed: false });
 
   useEffect(() => {
@@ -45,8 +45,8 @@ export function usePreviewHtml({ template, density, resume } = {}) {
 
     const run = () => {
       const request = live
-        ? renderResumePreview({ template, density, resume })
-        : loadSpecimen(template, density);
+        ? renderResumePreview({ template, density, accent, resume })
+        : loadSpecimen(template, density, accent);
 
       request
         .then((html) => {
@@ -69,7 +69,7 @@ export function usePreviewHtml({ template, density, resume } = {}) {
       active = false;
       clearTimeout(timer);
     };
-  }, [live, template, density, resume, key]);
+  }, [live, template, density, accent, resume, key]);
 
   // A render for a different design must never be shown as the current one.
   const current = preview.key === key;

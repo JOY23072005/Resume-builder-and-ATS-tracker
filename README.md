@@ -23,7 +23,8 @@
 
 - Create, edit, list and delete resumes
 - Multiple resumes per user
-- Classic and Modern templates with compact / comfortable / spacious density
+- Classic, Modern and Minimal templates with compact / comfortable / spacious
+  density and six muted accent colours (ink, navy, blue, teal, green, plum)
 - **PDF-accurate previews** - the editor pane renders your draft with the
   exporter's own HTML, so edits show up in the real layout
 - **Design & export dialog** - "Continue & export" compares each
@@ -125,8 +126,8 @@ backend/
       ai/                   # Gemini client, prompts, operations
       parsers/              # PDF, DOCX, LaTeX resume parsers
     schemas/jobs.py         # job listing + match response models
-    templates/resume/       # classic.html, modern.html, _macros.html
-  alembic/                  # initial schema migration
+    templates/resume/       # classic.html, modern.html, minimal.html, _macros.html
+  alembic/                  # schema migrations (0002 adds the accent column)
   certs/ca.pem              # public Aiven project CA
   tests/                    # pytest suite
   pyproject.toml
@@ -169,7 +170,7 @@ All error responses use the envelope `{ "success": false, "message": "..." }`.
 | POST | `/resume` (auth) | Create resume, auto-title `Resume N` |
 | GET | `/resume` (auth) | List resumes |
 | GET | `/resume/{id}` (auth) | Joined resume + data |
-| PUT | `/resume/{id}` (auth) | Update metadata + all sections |
+| PUT | `/resume/{id}` (auth) | Update metadata, design (template/density/accent) + all sections |
 | DELETE | `/resume/{id}` (auth) | Delete resume |
 | PATCH | `/resume/{id}/public` (auth) | Toggle public visibility |
 | GET | `/resume/r/{slug}` | Public resume (no auth) |
@@ -178,9 +179,10 @@ All error responses use the envelope `{ "success": false, "message": "..." }`.
 
 `/resume/preview` returns the HTML the PDF exporter would produce. Send a
 `resume` payload to preview an unsaved editor draft; omit it to render the fixed
-sample resume the design dialog shows. `template` (`classic`/`modern`) and
-`density` (`compact`/`comfortable`/`spacious`) override the design; unknown
-values are rejected with `422`.
+sample resume the design dialog shows. `template` (`classic`/`modern`/`minimal`),
+`density` (`compact`/`comfortable`/`spacious`) and `accent`
+(`ink`/`navy`/`blue`/`teal`/`green`/`plum`) override the design; unknown values
+are rejected with `422`.
 
 ### AI
 
@@ -317,15 +319,19 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 The backend connects to the existing Aiven PostgreSQL (`defaultdb`) over TLS.
-The initial Alembic revision mirrors that live schema:
+The Alembic history mirrors that live schema:
 
 ```bash
-# Existing Aiven database (creates only alembic_version, no DDL on app tables)
+# Existing Aiven database that already matches revision 0001
 alembic stamp 0001_initial
 
-# Fresh/empty database only
+# Then apply later revisions (0002 adds resumes.accent)
 alembic upgrade head
 ```
+
+Do not skip `upgrade head` on an existing database: the accent column is added
+by `0002_accent`, and resumes without it fall back to blue but cannot store a
+choice.
 
 Never run `alembic downgrade` against Aiven: `defaultdb` is shared with
 unrelated tables (`api_clients`, `chat_logs`, `chat_requests`,

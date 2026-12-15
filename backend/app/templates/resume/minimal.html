@@ -1,0 +1,127 @@
+{% from "_macros.html" import contact_links, render_section, render_experience, render_education, render_projects, render_skills, render_achievements %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>{{ (basics.name or "Resume")|e }}</title>
+<style>
+  @page {
+    size: A4;
+    margin: {{ layout.page_margin.top }} {{ layout.page_margin.right }} {{ layout.page_margin.bottom }} {{ layout.page_margin.left }};
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: {{ layout.body_padding }};
+    background: {{ layout.background_color }};
+    color: {{ layout.text_color }};
+    font-family: {{ layout.font_family }};
+    font-size: {{ layout.font_size }};
+    line-height: {{ layout.line_height }};
+  }
+
+  /* Browsers ignore @page, so the in-app preview gets its own A4 sheet with the
+     same margins. Print engines (WeasyPrint, xhtml2pdf) never apply this. */
+  @media screen {
+    html { background: #ffffff; }
+    body {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: {{ layout.page_margin.top }} {{ layout.page_margin.right }} {{ layout.page_margin.bottom }} {{ layout.page_margin.left }};
+    }
+  }
+
+  .header {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid {{ layout.accent_color }};
+  }
+
+  h1 {
+    margin: 0 0 3px 0;
+    font-size: {{ layout.name_size }};
+    letter-spacing: 1.2px;
+  }
+
+  .contact {
+    font-size: {{ layout.contact_size }};
+    color: {{ layout.muted_color }};
+  }
+
+  .contact a { color: {{ layout.muted_color }}; text-decoration: none; }
+  .divider { color: {{ layout.divider_color }}; }
+
+  .summary {
+    margin: {{ layout.summary_gap }} 0 0 0;
+    color: {{ layout.text_color }};
+  }
+
+  section {
+    margin-bottom: {{ layout.section_gap }};
+    page-break-inside: avoid;
+  }
+
+  h2 {
+    margin: 0 0 {{ layout.heading_gap }} 0;
+    padding-bottom: 2px;
+    font-size: {{ layout.heading_size }};
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1.4px;
+    color: {{ layout.accent_color }};
+    border-bottom: 1px solid {{ layout.border_color }};
+    page-break-after: avoid;
+  }
+
+  .entry {
+    margin-bottom: {{ layout.entry_gap }};
+    page-break-inside: avoid;
+  }
+
+  .entry-header { width: 100%; border-collapse: collapse; }
+  .entry-title { font-weight: bold; vertical-align: baseline; }
+  .entry-date {
+    text-align: right;
+    white-space: nowrap;
+    vertical-align: baseline;
+    font-size: {{ layout.secondary_text_size }};
+    color: {{ layout.muted_color }};
+  }
+
+  .entry-sub {
+    margin: 0 0 2px 0;
+    font-size: {{ layout.secondary_text_size }};
+    color: {{ layout.muted_color }};
+  }
+
+  p { margin: 0; }
+  ul { margin: {{ layout.list_margin }}; padding: 0; }
+  li { margin-bottom: {{ layout.bullet_gap }}; }
+  a { text-decoration: none; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <h1>{{ basics.name|e }}</h1>
+    <div class="contact">{{ contact_links(basics) }}</div>
+    {% if basics.summary %}
+    <p class="summary">{{ basics.summary|e }}</p>
+    {% endif %}
+  </div>
+
+  {% set section_map = {
+    "experience": render_section("Experience", render_experience(experience)),
+    "projects": render_section("Projects", render_projects(projects)),
+    "education": render_section("Education", render_education(education)),
+    "skills": render_section("Skills", render_skills(skills, "inline")),
+    "achievements": render_section("Achievements", render_achievements(achievements)),
+  } %}
+
+  {% for section in section_order if section.visible %}
+  {{ section_map.get(section.id, "") }}
+  {% endfor %}
+</body>
+</html>

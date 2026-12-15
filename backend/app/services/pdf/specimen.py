@@ -10,6 +10,7 @@ SAMPLE_RESUME: dict = {
     "title": "Sample resume",
     "template": "classic",
     "density": "comfortable",
+    "accent": "blue",
     "basics": {
         "name": "Ananya Rao",
         "email": "ananya.rao@example.com",

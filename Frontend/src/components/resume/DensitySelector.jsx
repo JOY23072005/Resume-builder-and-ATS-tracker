@@ -4,8 +4,8 @@ import { usePreviewHtml } from "../../hooks/usePreviewHtml";
 import ResumePage from "./ResumePage";
 import { DENSITIES } from "./designOptions";
 
-function DensityThumb({ template, density }) {
-  const { html, failed } = usePreviewHtml({ template, density });
+function DensityThumb({ template, density, accent }) {
+  const { html, failed } = usePreviewHtml({ template, density, accent });
 
   if (!html || failed) {
     return <div className="h-20 animate-pulse bg-surface" />;
@@ -21,7 +21,7 @@ function DensityThumb({ template, density }) {
   );
 }
 
-export default function DensitySelector({ value, template, onChange }) {
+export default function DensitySelector({ value, template, accent, onChange }) {
   return (
     <div>
       <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
@@ -44,7 +44,7 @@ export default function DensitySelector({ value, template, onChange }) {
               }`}
             >
               <div className="relative block overflow-hidden rounded-lg border border-border bg-white">
-                <DensityThumb template={template} density={density.id} />
+                <DensityThumb template={template} density={density.id} accent={accent} />
                 {selected && (
                   <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
                     <Check size={9} />

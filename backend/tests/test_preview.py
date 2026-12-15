@@ -115,6 +115,7 @@ def test_preview_escapes_user_data(client):
     [
         ("classic", "skills-line", 'class="layout"'),
         ("modern", 'class="layout"', "skills-line"),
+        ("minimal", "border-bottom: 2px solid", 'class="layout"'),
     ],
 )
 def test_preview_honours_template(client, template, expected, unexpected):
@@ -125,6 +126,78 @@ def test_preview_honours_template(client, template, expected, unexpected):
     assert response.status_code == 200
     assert expected in response.text
     assert unexpected not in response.text
+
+
+def test_preview_defaults_to_the_blue_accent(client):
+    _login(client)
+
+    response = client.post("/resume/preview", json={"template": "classic"})
+
+    assert "border-bottom: 1px solid #2563eb" in response.text
+
+
+@pytest.mark.parametrize(
+    ("accent", "hex_color"),
+    [
+        ("ink", "#1f2937"),
+        ("navy", "#1e3a5f"),
+        ("blue", "#2563eb"),
+        ("teal", "#0f766e"),
+        ("green", "#15803d"),
+        ("plum", "#5b21b6"),
+    ],
+)
+def test_preview_honours_accent(client, accent, hex_color):
+    _login(client)
+
+    response = client.post(
+        "/resume/preview", json={"template": "minimal", "accent": accent}
+    )
+
+    assert response.status_code == 200
+    assert f"border-bottom: 2px solid {hex_color}" in response.text
+
+
+def test_preview_accent_replaces_the_links_too(client):
+    _login(client)
+
+    response = client.post(
+        "/resume/preview", json={"template": "classic", "accent": "teal"}
+    )
+
+    assert "color: #0f766e" in response.text
+
+
+def test_preview_accent_literal_matches_the_palette():
+    from typing import Literal, get_args, get_origin
+
+    from app.schemas.resume import ResumePreviewRequest
+    from app.services.pdf.accents import ACCENTS
+
+    annotation = ResumePreviewRequest.model_fields["accent"].annotation
+    literal = next(
+        arg for arg in get_args(annotation) if get_origin(arg) is Literal
+    )
+    assert set(get_args(literal)) == set(ACCENTS)
+
+
+def test_preview_applies_accent_to_a_supplied_resume(client):
+    _login(client)
+
+    response = client.post(
+        "/resume/preview",
+        json={"resume": LIVE_RESUME, "accent": "green"},
+    )
+
+    assert "color: #15803d" in response.text
+
+
+def test_preview_rejects_unknown_accent(client):
+    _login(client)
+
+    response = client.post("/resume/preview", json={"accent": "neon"})
+
+    assert response.status_code == 422
 
 
 @pytest.mark.parametrize(

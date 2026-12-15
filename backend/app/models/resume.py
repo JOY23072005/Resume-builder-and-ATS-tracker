@@ -44,6 +44,9 @@ class Resume(Base):
     density: Mapped[str | None] = mapped_column(
         String(20), nullable=True, default="comfortable", server_default=text("'comfortable'")
     )
+    accent: Mapped[str | None] = mapped_column(
+        String(20), nullable=True, default="blue", server_default=text("'blue'")
+    )
     is_public: Mapped[bool | None] = mapped_column(
         Boolean, nullable=True, default=False, server_default=false()
     )

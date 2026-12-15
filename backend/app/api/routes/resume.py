@@ -176,6 +176,8 @@ async def preview_resume(
         data["template"] = payload.template
     if payload is not None and payload.density:
         data["density"] = payload.density
+    if payload is not None and payload.accent:
+        data["accent"] = payload.accent
 
     return Response(
         content=render_resume_html(data),

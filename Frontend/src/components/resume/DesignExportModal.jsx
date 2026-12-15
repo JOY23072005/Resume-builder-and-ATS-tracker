@@ -2,15 +2,17 @@ import { useEffect, useState } from "react";
 import { Download, Loader2, X } from "lucide-react";
 
 import { usePreviewHtml } from "../../hooks/usePreviewHtml";
+import AccentSelector from "./AccentSelector";
 import DensitySelector from "./DensitySelector";
 import ResumePage from "./ResumePage";
 import TemplateSelector from "./TemplateSelector";
-import { DEFAULT_DENSITY, DEFAULT_TEMPLATE } from "./designOptions";
+import { DEFAULT_ACCENT, DEFAULT_DENSITY, DEFAULT_TEMPLATE } from "./designOptions";
 
 export default function DesignExportModal({ onClose, resumeData, onExport }) {
   const [draft, setDraft] = useState(() => ({
     template: resumeData?.template || DEFAULT_TEMPLATE,
     density: resumeData?.density || DEFAULT_DENSITY,
+    accent: resumeData?.accent || DEFAULT_ACCENT,
   }));
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
@@ -18,6 +20,7 @@ export default function DesignExportModal({ onClose, resumeData, onExport }) {
   const { html, failed } = usePreviewHtml({
     template: draft.template,
     density: draft.density,
+    accent: draft.accent,
   });
 
   useEffect(() => {
@@ -66,8 +69,8 @@ export default function DesignExportModal({ onClose, resumeData, onExport }) {
               Preview &amp; export
             </h2>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
-              Choose a template and density on a sample resume, then export your
-              own resume in exactly that design.
+              Choose a template, density and accent on a sample resume, then
+              export your own resume in exactly that design.
             </p>
           </div>
           <button
@@ -87,11 +90,13 @@ export default function DesignExportModal({ onClose, resumeData, onExport }) {
             <TemplateSelector
               value={draft.template}
               density={draft.density}
+              accent={draft.accent}
               onChange={(template) => setDraft((current) => ({ ...current, template }))}
             />
             <DensitySelector
               value={draft.density}
               template={draft.template}
+              accent={draft.accent}
               onChange={(density) => setDraft((current) => ({ ...current, density }))}
             />
           </div>
@@ -126,10 +131,10 @@ export default function DesignExportModal({ onClose, resumeData, onExport }) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3">
-          <p className="max-w-md text-[11px] text-muted-foreground">
-            The sample is fixed so you can compare designs; your resume keeps its
-            own content, section order and visibility.
-          </p>
+          <AccentSelector
+            value={draft.accent}
+            onChange={(accent) => setDraft((current) => ({ ...current, accent }))}
+          />
           <div className="flex items-center gap-2">
             <button
               type="button"
