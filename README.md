@@ -361,6 +361,33 @@ and `AUTO_CREATE_TABLES=true` for the backend only.
 
 ## Troubleshooting
 
+### Google sign-in shows nothing / "origin is not allowed for the given client ID"
+
+The browser console shows `[GSI_LOGGER]: The given origin is not allowed for the
+given client ID.` and Google returns `403` for its button config. The OAuth client
+does not trust the page you are running on. Fix it in Google Cloud:
+
+1. **APIs & Services → Credentials → OAuth 2.0 Client IDs** and open the client
+   whose ID is in `Frontend/.env` (`VITE_GOOGLE_CLIENT_ID`) and `backend/.env`
+   (`GOOGLE_CLIENT_ID`). It must be of type **Web application**.
+2. Under **Authorized JavaScript origins** add every origin you serve from,
+   scheme and port included and with no trailing slash:
+   - `http://localhost:5173` (Vite dev)
+   - `https://app.example.com` (production frontend, once deployed)
+   `http://localhost:8000` is **not** needed; only the page origin matters.
+3. Save, wait a couple of minutes, then hard-reload the app. The Identity
+   Services script caches its config per page load.
+4. While the OAuth consent screen is in **Testing**, add your Google account under
+   **Test users**; otherwise Google refuses the sign-in after account selection.
+
+No redirect URI is required for the JavaScript button flow. `VITE_GOOGLE_CLIENT_ID`
+is compiled in at startup, so restart `npm run dev` after changing it, and
+rebuild the frontend after changing it for a deployment.
+
+If the backend rejects the credential it now answers `401` with
+`Google sign-in could not be verified` (previously a generic `500`), and the
+server log records the underlying `google-auth` error.
+
 ### OTP email returns 502 / "Unable to send email right now"
 
 The API returns `502` and deletes the unsent OTP when Brevo delivery fails, so a

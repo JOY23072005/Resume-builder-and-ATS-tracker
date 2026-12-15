@@ -184,5 +184,59 @@ def test_google_login_failure_returns_envelope(client, monkeypatch):
 
     monkeypatch.setattr(auth_service.google_service, "verify_google_credential", boom)
     response = client.post("/auth/google", json={"credential": "nope"})
-    assert response.status_code == 500
-    assert response.json() == {"success": False, "message": "Google login failed"}
+    assert response.status_code == 401
+    assert response.json() == {
+        "success": False,
+        "message": "Google sign-in could not be verified",
+    }
+
+
+def _fake_google_profile(**overrides):
+    from app.services.google_service import GoogleProfile
+
+    data = {
+        "sub": "google-123",
+        "email": "google.user@example.com",
+        "name": "Google User",
+        "picture": "https://example.com/avatar.png",
+    }
+    data.update(overrides)
+    return GoogleProfile(**data)
+
+
+def test_google_login_creates_verified_user_and_sets_cookie(client, monkeypatch):
+    monkeypatch.setattr(
+        auth_service.google_service,
+        "verify_google_credential",
+        lambda credential, client_id: _fake_google_profile(),
+    )
+
+    response = client.post("/auth/google", json={"credential": "good"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["success"] is True
+    assert body["user"]["email"] == "google.user@example.com"
+    assert "jwt" in response.cookies
+
+    me = client.get("/user/me")
+    assert me.status_code == 200
+    assert me.json()["user"]["email"] == "google.user@example.com"
+
+
+def test_google_login_links_existing_email_account(client, fixed_otp, monkeypatch):
+    _signup(client, email="linked@example.com")
+    _verify(client, email="linked@example.com")
+    client.post("/auth/logout")
+
+    monkeypatch.setattr(
+        auth_service.google_service,
+        "verify_google_credential",
+        lambda credential, client_id: _fake_google_profile(email="linked@example.com"),
+    )
+
+    response = client.post("/auth/google", json={"credential": "good"})
+
+    assert response.status_code == 200
+    assert response.json()["user"]["email"] == "linked@example.com"
+    assert client.get("/user/me").status_code == 200
