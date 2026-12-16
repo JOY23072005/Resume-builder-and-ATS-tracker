@@ -21,7 +21,8 @@ import SkillSection from "../components/resume/sections/SkillSection";
 import AchievementsSection from "../components/resume/sections/AchievementsSection";
 
 import ResumePreview from "../components/resume/ResumePreview";
-import ResumeSettings from "../components/resume/ResumeSettings";
+import DesignExportModal from "../components/resume/DesignExportModal";
+import { DEFAULT_DENSITY, DEFAULT_TEMPLATE } from "../components/resume/designOptions";
 import LoadingScreen from "../components/layout/LoadingScreen";
 import { useLoading } from "../context/LoadingContext";
 
@@ -64,6 +65,7 @@ export default function ResumeEditor() {
   const [resumeData, setResumeData] = useState(null);
   const [status, setStatus] = useState("idle");
   const [activeSection, setActiveSection] = useState("basics");
+  const [designOpen, setDesignOpen] = useState(false);
   const firstLoad = useRef(true);
 
   useEffect(() => {
@@ -105,12 +107,38 @@ export default function ResumeEditor() {
     startLoading("Generating PDF…");
     try {
       await exportToPdf(id, `${resumeData?.title || "resume"}.pdf`);
+      return true;
     } catch {
       // exportToPdf surfaces its own toast.
+      return false;
     } finally {
       stopLoading();
     }
   }, [id, resumeData?.title, startLoading, stopLoading]);
+
+  // Saving first is what makes the downloaded PDF match the preview: the export
+  // endpoint renders from the stored template, density and accent.
+  const handleDesignExport = useCallback(
+    async ({ template, density, accent }) => {
+      if (!resumeData) return false;
+
+      const next = { ...resumeData, template, density, accent };
+      setResumeData(next);
+      setStatus("saving");
+
+      try {
+        await updateResume(id, next);
+        setStatus("saved");
+      } catch {
+        setStatus("error");
+        return false;
+      }
+
+      return handleExport();
+    },
+    [id, resumeData, handleExport]
+  );
+
 
   const handleSave = useCallback(async () => {
     if (!resumeData) return;
@@ -160,11 +188,11 @@ export default function ResumeEditor() {
           </button>
           <button
             type="button"
-            onClick={handleExport}
+            onClick={() => setDesignOpen(true)}
             className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-xs font-bold text-primary-foreground shadow-sm shadow-primary/20 transition hover:bg-primary/90"
           >
             <Download size={13} />
-            Export PDF
+            Continue &amp; export
           </button>
         </div>
       </div>
@@ -208,14 +236,6 @@ export default function ResumeEditor() {
                 setResumeData={setResumeData}
               />
             )}
-
-            <ResumeSettings
-              resumeData={resumeData}
-              setResumeData={setResumeData}
-              onExport={handleExport}
-              onSave={handleSave}
-              saved=""
-            />
           </div>
 
           <AiStudio
@@ -230,13 +250,24 @@ export default function ResumeEditor() {
             <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
               Live preview
             </span>
-            <span className="text-[10px] text-muted-foreground">A4 · PDF ready</span>
+            <span className="text-[10px] text-muted-foreground">
+              {resumeData.template || DEFAULT_TEMPLATE} ·{" "}
+              {resumeData.density || DEFAULT_DENSITY}
+            </span>
           </div>
           <div className="max-h-[calc(100vh-140px)] overflow-auto rounded-3xl border border-border bg-surface/60 p-3">
             <ResumePreview data={resumeData} />
           </div>
         </div>
       </div>
+
+      {designOpen && (
+        <DesignExportModal
+          onClose={() => setDesignOpen(false)}
+          resumeData={resumeData}
+          onExport={handleDesignExport}
+        />
+      )}
     </div>
   );
 }

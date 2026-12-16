@@ -12,29 +12,37 @@ export default function ExperienceSection({ resumeData, setResumeData }) {
     addItem({ id: crypto.randomUUID(), company: "", position: "", points: [""], startDate: "", endDate: "" });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <DragDropProvider onDragEnd={handleDragEnd}>
-        <div className="space-y-4">
+        <div className="space-y-3">
           {experience.map((exp, index) => (
             <SortableCardShell
               key={exp.id}
               id={exp.id}
               index={index}
               label={`Experience #${index + 1}`}
-              className="border border-border"
             >
-              <input
-                className="border border-border bg-transparent p-2 w-full rounded text-foreground focus:outline-none focus:border-primary"
-                placeholder="Company"
-                value={exp.company || ""}
-                onChange={(e) => updateItem(index, "company", e.target.value)}
-              />
-              <input
-                className="border border-border bg-transparent p-2 w-full rounded text-foreground focus:outline-none focus:border-primary"
-                placeholder="Position"
-                value={exp.position || ""}
-                onChange={(e) => updateItem(index, "position", e.target.value)}
-              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="field-label">Company</span>
+                  <input
+                    className="field"
+                    placeholder="Acme Inc."
+                    value={exp.company || ""}
+                    onChange={(e) => updateItem(index, "company", e.target.value)}
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="field-label">Position</span>
+                  <input
+                    className="field"
+                    placeholder="Senior Engineer"
+                    value={exp.position || ""}
+                    onChange={(e) => updateItem(index, "position", e.target.value)}
+                  />
+                </label>
+              </div>
 
               <DateRangePicker
                 startDate={exp.startDate}
@@ -55,24 +63,22 @@ export default function ExperienceSection({ resumeData, setResumeData }) {
                 removePoint={removePoint}
                 addPoint={addPoint}
               />
-              <button
-                type="button"
-                className="text-red-500 rounded-md p-2 hover:bg-red-500/10 block pt-1 text-sm font-medium transition-colors"
-                onClick={() => removeItem(index)}
-              >
-                Remove
-              </button>
+              <div className="border-t border-border pt-2">
+                <button
+                  type="button"
+                  className="btn-remove"
+                  onClick={() => removeItem(index)}
+                >
+                  Remove experience
+                </button>
+              </div>
             </SortableCardShell>
           ))}
         </div>
       </DragDropProvider>
 
-      <button
-        type="button"
-        className="bg-primary text-white px-4 py-2 rounded-xl transition-all hover:bg-primary/90 font-medium"
-        onClick={addExperience}
-      >
-        + Add Experience
+      <button type="button" className="btn-add" onClick={addExperience}>
+        + Add experience
       </button>
     </div>
   );

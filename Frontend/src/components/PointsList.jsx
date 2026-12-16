@@ -4,24 +4,29 @@ export default function PointsList({ points, itemIndex, updatePoint, removePoint
   return (
     <div className="space-y-2">
       {(points || []).map((point, idx) => (
-        <div key={idx} className="flex gap-2">
+        <div key={idx} className="flex items-center gap-1">
           <input
-            className="border p-2 w-full rounded"
-            placeholder={`Point ${idx + 1}`}
+            className="field"
+            placeholder={`Bullet ${idx + 1}`}
             value={point || ""}
             onChange={(e) => updatePoint(itemIndex, idx, e.target.value)}
           />
-          <button type="button" onClick={() => removePoint(itemIndex, idx)}>
-            <X size={20} className="text-red-500 hover:cursor-pointer hover:bg-red-500/10 rounded p-0.5" />
+          <button
+            type="button"
+            onClick={() => removePoint(itemIndex, idx)}
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted-foreground transition hover:bg-red-500/10 hover:text-red-500"
+            aria-label={`Remove bullet ${idx + 1}`}
+          >
+            <X size={14} />
           </button>
         </div>
       ))}
       <button
         type="button"
-        className="text-primary px-4 py-2 rounded-xl hover:bg-primary/10 text-sm font-medium"
+        className="text-[11px] font-bold text-primary transition hover:text-primary/80"
         onClick={() => addPoint(itemIndex)}
       >
-        + Add Point
+        + Add bullet
       </button>
     </div>
   );

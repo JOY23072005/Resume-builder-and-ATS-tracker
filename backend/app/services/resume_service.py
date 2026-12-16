@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.time import utcnow
 from app.models.resume import Resume, ResumeData, default_section_order
 from app.schemas.resume import ResumeDetail, ResumeUpdateRequest
+from app.services.pdf.accents import normalize_accent
 
 DATA_FIELDS = (
     "basics",
@@ -59,6 +60,7 @@ def _detail_from(resume: Resume, data: ResumeData | None) -> ResumeDetail:
         title=resume.title,
         template=resume.template or "classic",
         density=resume.density or "comfortable",
+        accent=normalize_accent(resume.accent),
         **_data_from(data),
     )
 
@@ -126,6 +128,7 @@ async def update_resume(
     resume.title = payload.title
     resume.template = payload.template
     resume.density = payload.density
+    resume.accent = normalize_accent(payload.accent)
     # Old Node always bumped updated_at on save, even for content-only edits.
     resume.updated_at = utcnow()
 

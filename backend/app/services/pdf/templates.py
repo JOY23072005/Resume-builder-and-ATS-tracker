@@ -7,6 +7,7 @@ from urllib.parse import quote
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
+from app.services.pdf.accents import get_accent
 from app.services.pdf.layout_presets import DEFAULT_SECTION_ORDER, get_layout
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "templates" / "resume"
@@ -54,9 +55,16 @@ def nl2br(value: object) -> Markup:
     return Markup("<br>".join(str(escape(str(value))).splitlines()))
 
 
+_TEMPLATE_FILES = {
+    "classic": "classic.html",
+    "modern": "modern.html",
+    "minimal": "minimal.html",
+}
+
+
 def _template_filename(template: str | None) -> str:
     name = (template or "classic").lower()
-    return "modern.html" if name == "modern" else "classic.html"
+    return _TEMPLATE_FILES.get(name, _TEMPLATE_FILES["classic"])
 
 
 def get_environment() -> Environment:
@@ -78,7 +86,10 @@ def render_resume_html(resume: dict) -> str:
     template_name = _template_filename(resume.get("template"))
     template = env.get_template(template_name)
 
-    layout = get_layout(resume.get("density"))
+    layout = dict(get_layout(resume.get("density")))
+    accent = get_accent(resume.get("accent"))
+    layout["accent_color"] = accent
+    layout["link_color"] = accent
     section_order = resume.get("section_order") or DEFAULT_SECTION_ORDER
 
     return template.render(

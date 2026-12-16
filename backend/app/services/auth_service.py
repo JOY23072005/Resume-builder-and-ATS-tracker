@@ -235,12 +235,21 @@ async def reset_password(session: AsyncSession, payload: ResetPasswordRequest) -
 
 
 async def google_login(session: AsyncSession, payload: GoogleLoginRequest, settings: Settings) -> User:
+    if not settings.google_client_id:
+        logger.error("GOOGLE_CLIENT_ID is not configured; rejecting Google sign-in")
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured")
+
     try:
         profile = google_service.verify_google_credential(
             payload.credential, settings.google_client_id
         )
     except Exception as exc:  # google-auth raises several error types
-        raise HTTPException(status_code=500, detail="Google login failed") from exc
+        logger.warning(
+            "Google credential rejected (%s): %s", type(exc).__name__, exc
+        )
+        raise HTTPException(
+            status_code=401, detail="Google sign-in could not be verified"
+        ) from exc
 
     user = await _get_user_by_email(session, profile.email)
     if user is None:
@@ -255,4 +264,9 @@ async def google_login(session: AsyncSession, payload: GoogleLoginRequest, setti
         session.add(user)
         await session.commit()
         await session.refresh(user)
+    elif not user.google_id:
+        # Link an existing email/password account to Google on first use.
+        user.google_id = profile.sub
+        user.avatar_url = user.avatar_url or profile.picture
+        await session.commit()
     return user

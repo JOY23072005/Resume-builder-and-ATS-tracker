@@ -22,6 +22,18 @@
     background: {{ layout.background_color }};
   }
 
+  /* Browsers ignore @page, so the in-app preview gets its own A4 sheet with the
+     same margins. Print engines (WeasyPrint, xhtml2pdf) never apply this. */
+  @media screen {
+    html { background: #ffffff; }
+    body {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: {{ layout.page_margin.top }} {{ layout.page_margin.right }} {{ layout.page_margin.bottom }} {{ layout.page_margin.left }};
+    }
+  }
+
   .header {
     padding: 18px 24px;
     border-bottom: 3px solid {{ layout.accent_color }};
@@ -105,7 +117,7 @@
     padding: 3px 8px;
     font-size: {{ layout.contact_size }};
     color: {{ layout.text_color }};
-    display: inline-block;
+    display: inline;
     margin: 0 4px 4px 0;
   }
 </style>
@@ -123,7 +135,7 @@
 
   {% set aside_map = {
     "skills": render_section("Skills", render_skills(skills, "chips")),
-    "education": render_section("Education", render_education(education)),
+    "education": render_section("Education", render_education(education, "stacked")),
   } %}
   {% set main_map = {
     "experience": render_section("Experience", render_experience(experience)),

@@ -9,61 +9,71 @@ export default function ProjectSection({ resumeData, setResumeData }) {
     useSortableSection(resumeData, setResumeData, "projects", "proj");
 
   const addProject = () =>
-  addItem({
-    id: crypto.randomUUID(),
-    title: "",
-    techStack: "",
-    startDate: "",
-    endDate: "",
-    points: [""],
-  });
+    addItem({
+      id: crypto.randomUUID(),
+      title: "",
+      techStack: "",
+      startDate: "",
+      endDate: "",
+      points: [""],
+    });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <DragDropProvider onDragEnd={handleDragEnd}>
-        <div className="space-y-4">
+        <div className="space-y-3">
           {projects.map((project, index) => (
             <SortableCardShell key={project.id} id={project.id} index={index} label={`Project #${index + 1}`}>
-              <input
-                className="border p-2 w-full rounded"
-                placeholder="Project Title"
-                value={project.title || ""}
-                onChange={(e) => updateItem(index, "title", e.target.value)}
-              />
-              <input
-                className="border p-2 w-full rounded"
-                placeholder="Tech Stack"
-                value={project.techStack || ""}
-                onChange={(e) => updateItem(index, "techStack", e.target.value)}
-              />
-              
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="field-label">Title</span>
+                  <input
+                    className="field"
+                    placeholder="Project title"
+                    value={project.title || ""}
+                    onChange={(e) => updateItem(index, "title", e.target.value)}
+                  />
+                </label>
+
+                <label className="block">
+                  <span className="field-label">Tech stack</span>
+                  <input
+                    className="field"
+                    placeholder="React, Node.js, Postgres"
+                    value={project.techStack || ""}
+                    onChange={(e) => updateItem(index, "techStack", e.target.value)}
+                  />
+                </label>
+              </div>
+
               <DateRangePicker
                 startDate={project.startDate}
                 endDate={project.endDate}
                 currentLabel="Ongoing Project"
-                onStartDateChange={(value)=>
-                    updateItem(index,"startDate",value)
-                }
-                onEndDateChange={(value)=>
-                    updateItem(index,"endDate",value)
-                }
+                onStartDateChange={(value) => updateItem(index, "startDate", value)}
+                onEndDateChange={(value) => updateItem(index, "endDate", value)}
               />
-              
-              <PointsList points={project.points} itemIndex={index} updatePoint={updatePoint} removePoint={removePoint} addPoint={addPoint} />
-              <button
-                type="button"
-                onClick={() => removeItem(index)}
-                className="text-red-500 rounded-md p-2 hover:bg-red-500/10 block pt-1 text-sm font-medium"
-              >
-                Remove
-              </button>
+
+              <PointsList
+                points={project.points}
+                itemIndex={index}
+                updatePoint={updatePoint}
+                removePoint={removePoint}
+                addPoint={addPoint}
+              />
+
+              <div className="border-t border-border pt-2">
+                <button type="button" className="btn-remove" onClick={() => removeItem(index)}>
+                  Remove project
+                </button>
+              </div>
             </SortableCardShell>
           ))}
         </div>
       </DragDropProvider>
 
-      <button type="button" className="bg-primary text-white px-4 py-2 rounded-xl font-medium" onClick={addProject}>
-        + Add Project
+      <button type="button" className="btn-add" onClick={addProject}>
+        + Add project
       </button>
     </div>
   );

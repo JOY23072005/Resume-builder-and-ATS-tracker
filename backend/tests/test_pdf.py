@@ -5,6 +5,7 @@ import pytest
 
 from app.api.routes import resume as resume_routes
 from app.services import auth_service
+from app.services.pdf.templates import render_resume_html
 
 RESUME_PAYLOAD = {
     "title": "Jane Doe Resume",
@@ -123,6 +124,38 @@ def test_export_modern_template(client):
     assert "CONTACT" in text.upper()
     assert "FastAPI" in text
     assert "Acme Corp" in text
+
+
+def test_export_renders_minimal_template(client):
+    _login(client)
+    resume = _create_resume(client, template="minimal", density="comfortable")
+
+    response = client.post(f"/resume/{resume['id']}/export")
+    assert response.status_code == 200
+    assert response.content.startswith(b"%PDF-")
+
+    text = _pdf_text(response)
+    assert "Jane Doe" in text
+    assert "Acme Corp" in text
+
+
+def test_export_uses_the_saved_accent(client):
+    _login(client)
+    resume = _create_resume(client, accent="teal")
+
+    detail = client.get(f"/resume/{resume['id']}").json()["resume"]
+    assert detail["accent"] == "teal"
+
+    html = render_resume_html(detail)
+    assert "#0f766e" in html
+
+
+def test_export_normalizes_an_unknown_accent(client):
+    _login(client)
+    resume = _create_resume(client, accent="neon")
+
+    detail = client.get(f"/resume/{resume['id']}").json()["resume"]
+    assert detail["accent"] == "blue"
 
 
 def test_export_requires_ownership(client):

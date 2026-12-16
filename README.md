@@ -23,7 +23,13 @@
 
 - Create, edit, list and delete resumes
 - Multiple resumes per user
-- Classic and Modern templates with compact / comfortable / spacious density
+- Classic, Modern and Minimal templates with compact / comfortable / spacious
+  density and six muted accent colours (ink, navy, blue, teal, green, plum)
+- **PDF-accurate previews** - the editor pane renders your draft with the
+  exporter's own HTML, so edits show up in the real layout
+- **Design & export dialog** - "Continue & export" compares each
+  template/density on a fixed sample resume, then saves that design and exports
+  the PDF exactly as previewed
 - Public resume sharing by slug (opt-in)
 - **Synchronous PDF export** via HTML -> PDF (WeasyPrint, xhtml2pdf fallback)
 - Ownership checks on every read/write/export endpoint
@@ -33,9 +39,7 @@
 All AI endpoints live in the same FastAPI service and call Gemini synchronously
 (no background job queue):
 
-- `POST /ai/ats-score` - ATS score, matched/missing keywords, suggestions
-- `POST /ai/suggest` - section-specific bullet suggestions
-- `POST /ai/summary` - professional summary generation
+- `POST /ai/review` - ATS match score breakdown + per-bullet/paragraph fixes with score boosts
 - `POST /ai/parse-resume` - PDF / DOCX / LaTeX resume parsing and section detection
 - `POST /ai/parse-jd` - structured job-description extraction
 
@@ -103,6 +107,7 @@ bundled project CA. There is no database container in the default Docker stack.
 backend/
   app/
     main.py                 # FastAPI app factory, CORS, lifespan
+    prompts.py              # AI prompts + deterministic ATS scoring/fix validation
     core/                   # config, async DB, security, errors, logging
     models/                 # User, Resume, ResumeData, OtpCode
     schemas/                # Pydantic request/response models
@@ -117,11 +122,11 @@ backend/
       jobs_service.py       # live job boards + profile ranking
       google_service.py
       pdf/                  # HTML -> PDF renderer, layout presets, templates
-      ai/                   # Gemini client, prompts, operations
+      ai/                   # Gemini client and operations
       parsers/              # PDF, DOCX, LaTeX resume parsers
     schemas/jobs.py         # job listing + match response models
-    templates/resume/       # classic.html, modern.html, _macros.html
-  alembic/                  # initial schema migration
+    templates/resume/       # classic.html, modern.html, minimal.html, _macros.html
+  alembic/                  # schema migrations (0002 adds the accent column)
   certs/ca.pem              # public Aiven project CA
   tests/                    # pytest suite
   pyproject.toml
@@ -164,19 +169,25 @@ All error responses use the envelope `{ "success": false, "message": "..." }`.
 | POST | `/resume` (auth) | Create resume, auto-title `Resume N` |
 | GET | `/resume` (auth) | List resumes |
 | GET | `/resume/{id}` (auth) | Joined resume + data |
-| PUT | `/resume/{id}` (auth) | Update metadata + all sections |
+| PUT | `/resume/{id}` (auth) | Update metadata, design (template/density/accent) + all sections |
 | DELETE | `/resume/{id}` (auth) | Delete resume |
 | PATCH | `/resume/{id}/public` (auth) | Toggle public visibility |
 | GET | `/resume/r/{slug}` | Public resume (no auth) |
+| POST | `/resume/preview` (auth) | HTML for the in-app preview (same renderer as the PDF) |
 | POST | `/resume/{id}/export` (auth) | Streams `application/pdf` bytes |
+
+`/resume/preview` returns the HTML the PDF exporter would produce. Send a
+`resume` payload to preview an unsaved editor draft; omit it to render the fixed
+sample resume the design dialog shows. `template` (`classic`/`modern`/`minimal`),
+`density` (`compact`/`comfortable`/`spacious`) and `accent`
+(`ink`/`navy`/`blue`/`teal`/`green`/`plum`) override the design; unknown values
+are rejected with `422`.
 
 ### AI
 
 | Method | Endpoint |
 | ------ | -------- |
-| POST | `/ai/ats-score` (auth) |
-| POST | `/ai/suggest` (auth) |
-| POST | `/ai/summary` (auth) |
+| POST | `/ai/review` (auth) |
 | POST | `/ai/parse-resume` (auth, multipart `file`) |
 | POST | `/ai/parse-jd` (auth) |
 
@@ -209,6 +220,7 @@ when a provider is unavailable. Each job includes `match_score` (0–100) and
 - Ownership checks scope every resume read/write/export/AI call to its owner
 - Google ID token verification via `google-auth`
 - Resume templates HTML-escape all user data
+- Preview HTML is rendered inside a sandboxed iframe without script permission
 - Uploaded parser files are capped at 10 MB and parsed in memory
 - AI endpoints are rate-limited per user with an in-process sliding window
 
@@ -250,8 +262,13 @@ BREVO_VALIDATE_SENDER=true
 
 OTP_EXPIRY_MINUTES=10
 
+# GEMINI_MODEL accepts a comma-separated list; models are tried in order.
+# GROQ_* is the final fallback when every Gemini model fails.
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.0-flash
+GEMINI_MODEL=gemini-2.0-flash,gemini-2.5-flash-lite
+GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_BASE_URL=https://api.groq.com/openai/v1
 AI_RATE_LIMIT=30
 AI_RATE_WINDOW_SECONDS=60
 
@@ -304,15 +321,19 @@ uvicorn app.main:app --reload --port 8000
 ```
 
 The backend connects to the existing Aiven PostgreSQL (`defaultdb`) over TLS.
-The initial Alembic revision mirrors that live schema:
+The Alembic history mirrors that live schema:
 
 ```bash
-# Existing Aiven database (creates only alembic_version, no DDL on app tables)
+# Existing Aiven database that already matches revision 0001
 alembic stamp 0001_initial
 
-# Fresh/empty database only
+# Then apply later revisions (0002 adds resumes.accent)
 alembic upgrade head
 ```
+
+Do not skip `upgrade head` on an existing database: the accent column is added
+by `0002_accent`, and resumes without it fall back to blue but cannot store a
+choice.
 
 Never run `alembic downgrade` against Aiven: `defaultdb` is shared with
 unrelated tables (`api_clients`, `chat_logs`, `chat_requests`,
@@ -360,6 +381,59 @@ That override starts a local Postgres and sets `DATABASE_URL`, `DB_SSL=false`,
 and `AUTO_CREATE_TABLES=true` for the backend only.
 
 ## Troubleshooting
+
+### Google sign-in shows nothing / "origin is not allowed for the given client ID"
+
+The browser console shows `[GSI_LOGGER]: The given origin is not allowed for the
+given client ID.` and Google returns `403` for its button config. The OAuth client
+does not trust the page you are running on. Fix it in Google Cloud:
+
+1. **APIs & Services → Credentials → OAuth 2.0 Client IDs** and open the client
+   whose ID is in `Frontend/.env` (`VITE_GOOGLE_CLIENT_ID`) and `backend/.env`
+   (`GOOGLE_CLIENT_ID`). It must be of type **Web application**.
+2. Under **Authorized JavaScript origins** add every origin you serve from,
+   scheme and port included and with no trailing slash:
+   - `http://localhost:5173` (Vite dev)
+   - `https://app.example.com` (production frontend, once deployed)
+   `http://localhost:8000` is **not** needed; only the page origin matters.
+3. Save, wait a couple of minutes, then hard-reload the app. The Identity
+   Services script caches its config per page load.
+4. While the OAuth consent screen is in **Testing**, add your Google account under
+   **Test users**; otherwise Google refuses the sign-in after account selection.
+
+No redirect URI is required for the JavaScript button flow. `VITE_GOOGLE_CLIENT_ID`
+is compiled in at startup, so restart `npm run dev` after changing it, and
+rebuild the frontend after changing it for a deployment.
+
+If the backend rejects the credential it now answers `401` with
+`Google sign-in could not be verified` (previously a generic `500`), and the
+server log records the underlying `google-auth` error.
+
+### Sign-in fails with "Token used too early ... check your clock" in the log
+
+The Google popup completes (account chooser, consent, credential) and
+`POST /auth/google` still answers `401`, while the log shows:
+
+```
+Google credential rejected (InvalidValue): Token used too early, 1797361030 < 1797361032
+```
+
+The computer is only seconds behind Google — but `google-auth` compares the
+token's `iat` claim with **zero tolerance** by default, so even a 1–3 second lag
+is enough. The verifier now passes `clock_skew_in_seconds=60`
+(`app/services/google_service.py`), which is safe because Google ID tokens are
+valid for an hour. Enabling OS time sync is still worthwhile so certificates and
+other signed requests stay healthy:
+
+```powershell
+Set-Service w32time -StartupType Automatic
+Start-Service w32time
+w32tm /resync /force   # Administrator PowerShell
+```
+
+Note that the `[GSI_LOGGER]: The given origin is not allowed` message and a `403`
+on `accounts.google.com/gsi/button` can appear while sign-in works anyway; the
+`POST /auth/google` status in the Network tab is the result that matters.
 
 ### OTP email returns 502 / "Unable to send email right now"
 

@@ -16,89 +16,95 @@ function SortableEducationCard({
     <div
       ref={ref}
       style={{ zIndex: isDragging ? 10 : 1 }}
-      className={`border rounded-xl p-4 space-y-3 relative bg-card text-foreground ${
-        isDragging ? "opacity-60 shadow-xl" : ""
-      }`}
+      className={`entry-card ${isDragging ? "opacity-60 shadow-xl" : ""}`}
     >
-      <div className="flex items-center gap-2 border-b pb-2 mb-2">
+      <div className="entry-card-header">
         <div
           ref={handleRef}
-          className="cursor-grab active:cursor-grabbing p-1 text-muted-foreground hover:text-foreground transition-colors"
+          className="cursor-grab p-1 text-muted-foreground transition-colors hover:text-foreground active:cursor-grabbing"
         >
-          <GripVertical size={18} />
+          <GripVertical size={15} />
         </div>
-        <span className="text-xs text-muted-foreground font-medium">
+        <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
           Education #{index + 1}
         </span>
       </div>
 
-      <input
-        className="border p-2 w-full rounded"
-        placeholder="College"
-        value={edu.college || ""}
-        onChange={(e) => updateEducation(index, "college", e.target.value)}
-      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="field-label">College</span>
+          <input
+            className="field"
+            placeholder="College / University"
+            value={edu.college || ""}
+            onChange={(e) => updateEducation(index, "college", e.target.value)}
+          />
+        </label>
 
-      <input
-        className="border p-2 w-full rounded"
-        placeholder="Degree"
-        value={edu.degree || ""}
-        onChange={(e) => updateEducation(index, "degree", e.target.value)}
-      />
+        <label className="block">
+          <span className="field-label">Degree</span>
+          <input
+            className="field"
+            placeholder="B.Tech in Computer Science"
+            value={edu.degree || ""}
+            onChange={(e) => updateEducation(index, "degree", e.target.value)}
+          />
+        </label>
+      </div>
 
       <DateRangePicker
         startDate={edu.startDate}
         endDate={edu.endDate}
         currentLabel="Currently Studying"
-        onStartDateChange={(value)=>
-            updateEducation(index,"startDate",value)
+        onStartDateChange={(value) =>
+          updateEducation(index, "startDate", value)
         }
-        onEndDateChange={(value)=>
-            updateEducation(index,"endDate",value)
-        }
+        onEndDateChange={(value) => updateEducation(index, "endDate", value)}
       />
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="field-label">Score type</span>
+          <select
+            className="field"
+            value={edu.scoreType || "CGPA"}
+            onChange={(e) => updateEducation(index, "scoreType", e.target.value)}
+          >
+            <option className="bg-background text-foreground" value="CGPA">
+              CGPA
+            </option>
+            <option className="bg-background text-foreground" value="Percentage">
+              Percentage
+            </option>
+            <option className="bg-background text-foreground" value="GPA">
+              GPA
+            </option>
+            <option className="bg-background text-foreground" value="CPI">
+              CPI
+            </option>
+          </select>
+        </label>
 
-        <select
-          className="border p-2 rounded"
-          value={edu.scoreType || "CGPA"}
-          onChange={(e) =>
-            updateEducation(
-              index,
-              "scoreType",
-              e.target.value
-            )
-          }
-        >
-          <option className="bg-background text-foreground" value="CGPA">CGPA</option>
-          <option className="bg-background text-foreground" value="Percentage">Percentage</option>
-          <option className="bg-background text-foreground" value="GPA">GPA</option>
-          <option className="bg-background text-foreground" value="CPI">CPI</option>
-        </select>
-
-        <input
-          className="border p-2 rounded"
-          placeholder="Score"
-          value={edu.score || ""}
-          onChange={(e) =>
-            updateEducation(
-              index,
-              "score",
-              e.target.value
-            )
-          }
-        />
-
+        <label className="block">
+          <span className="field-label">Score</span>
+          <input
+            className="field"
+            placeholder="8.5"
+            value={edu.score || ""}
+            onChange={(e) => updateEducation(index, "score", e.target.value)}
+          />
+        </label>
       </div>
 
-      <button
-        type="button"
-        className="text-red-500 text-sm font-medium"
-        onClick={() => removeEducation(index)}
-      >
-        Remove
-      </button>
+      <div className="border-t border-border pt-2">
+        <button
+          type="button"
+          className="btn-remove"
+          onClick={() => removeEducation(index)}
+        >
+          Remove education
+        </button>
+      </div>
     </div>
   );
 }
@@ -167,9 +173,9 @@ export default function EducationSection({ resumeData, setResumeData }) {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <DragDropProvider onDragEnd={handleDragEnd}>
-        <div className="space-y-4">
+        <div className="space-y-3">
           {education.map((edu, index) => (
             <SortableEducationCard
               key={edu.id}
@@ -183,12 +189,8 @@ export default function EducationSection({ resumeData, setResumeData }) {
         </div>
       </DragDropProvider>
 
-      <button
-        type="button"
-        className="bg-primary text-white px-4 py-2 rounded-xl"
-        onClick={addEducation}
-      >
-        + Add Education
+      <button type="button" className="btn-add" onClick={addEducation}>
+        + Add education
       </button>
     </div>
   );
