@@ -11,41 +11,10 @@ class JobDescriptionRequest(BaseModel):
     text: str = Field(min_length=1, max_length=20_000)
 
 
-class AtsScoreRequest(JobDescriptionRequest):
-    resume_id: uuid.UUID
-
-
-class SuggestRequest(BaseModel):
-    resume_id: uuid.UUID
-    section: str = Field(default="experience")
-    job_description: str | None = Field(default=None, max_length=20_000)
-
-
-class SummaryRequest(BaseModel):
-    resume_id: uuid.UUID
-    job_description: str | None = Field(default=None, max_length=20_000)
-
-
 class ReviewRequest(JobDescriptionRequest):
     resume_id: uuid.UUID
     # Optional unsaved draft so scoring reflects edits newer than the last autosave.
     resume: dict | None = None
-
-
-class AtsScoreResponse(BaseModel):
-    score: int
-    matched_keywords: list[str] = Field(default_factory=list)
-    missing_keywords: list[str] = Field(default_factory=list)
-    suggestions: list[str] = Field(default_factory=list)
-
-
-class SuggestionResponse(BaseModel):
-    section: str
-    suggestions: list[str] = Field(default_factory=list)
-
-
-class SummaryResponse(BaseModel):
-    summary: str
 
 
 class JobTitleMatch(BaseModel):

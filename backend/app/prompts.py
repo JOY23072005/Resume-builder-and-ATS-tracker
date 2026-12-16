@@ -8,50 +8,7 @@ no other module depends on the wording of these prompts.
 import json
 
 # ---------------------------------------------------------------------------
-# ATS score (AI studio -> ATS check tab)
-# ---------------------------------------------------------------------------
-ATS_PROMPT = """You are an ATS analysis assistant.
-Compare the resume with the job description. Only use facts present in the resume.
-Return a JSON object with exactly these keys:
-- "score": integer from 0 to 100
-- "matched_keywords": array of keywords present in both documents
-- "missing_keywords": array of important job keywords missing from the resume
-- "suggestions": array of short, concrete improvement suggestions
-
-RESUME:
-{{RESUME}}
-
-JOB DESCRIPTION:
-{{JOB_DESCRIPTION}}
-"""
-
-# ---------------------------------------------------------------------------
-# Section rewrite suggestions (legacy /ai/suggest endpoint)
-# ---------------------------------------------------------------------------
-SUGGESTION_PROMPT = """You are a resume writing assistant.
-Improve the "{{SECTION}}" section of this resume. Stay factual and never invent
-companies, dates, technologies or metrics. Return a JSON object with exactly one
-key "suggestions" containing an array of 3 to 5 rewritten, concrete bullet points
-or sentences.
-
-RESUME:
-{{RESUME}}
-{{JD_BLOCK}}
-"""
-
-# ---------------------------------------------------------------------------
-# Professional summary (legacy /ai/summary endpoint)
-# ---------------------------------------------------------------------------
-SUMMARY_PROMPT = """Write a concise professional summary (2 to 3 sentences) for this resume.
-Use only facts from the resume. Return a JSON object with exactly one key "summary".
-
-RESUME:
-{{RESUME}}
-{{JD_BLOCK}}
-"""
-
-# ---------------------------------------------------------------------------
-# Score & fix (AI studio -> Score & fix tab)
+# ATS score & fix review (AI studio)
 # ---------------------------------------------------------------------------
 REVIEW_PROMPT = """You are an ATS match scorer and resume coach.
 Compare the candidate's resume with the job description. Stay strictly factual:
@@ -142,35 +99,6 @@ def resume_json(resume: dict) -> str:
             "achievements": resume.get("achievements", []),
         },
         ensure_ascii=False,
-    )
-
-
-def _jd_block(job_description: str | None) -> str:
-    return f"\nJOB DESCRIPTION:\n{job_description}\n" if job_description else ""
-
-
-def ats_prompt(resume: dict, job_description: str) -> str:
-    return _fill(
-        ATS_PROMPT,
-        RESUME=resume_json(resume),
-        JOB_DESCRIPTION=job_description,
-    )
-
-
-def suggestion_prompt(resume: dict, section: str, job_description: str | None) -> str:
-    return _fill(
-        SUGGESTION_PROMPT,
-        SECTION=section,
-        RESUME=resume_json(resume),
-        JD_BLOCK=_jd_block(job_description),
-    )
-
-
-def summary_prompt(resume: dict, job_description: str | None) -> str:
-    return _fill(
-        SUMMARY_PROMPT,
-        RESUME=resume_json(resume),
-        JD_BLOCK=_jd_block(job_description),
     )
 
 

@@ -9,12 +9,9 @@ from app.api.deps import ai_rate_limit, get_current_user, get_db, get_settings
 from app.core.config import Settings
 from app.models.user import User
 from app.schemas.ai import (
-    AtsScoreRequest,
     JobDescriptionRequest,
     ParseResumeResponse,
     ReviewRequest,
-    SuggestRequest,
-    SummaryRequest,
 )
 from app.services import resume_service
 from app.services.ai import service as ai_service
@@ -47,22 +44,6 @@ def _map_ai_error(exc: Exception) -> HTTPException:
     return HTTPException(status_code=500, detail="AI request failed")
 
 
-@router.post("/ats-score", dependencies=[Depends(ai_rate_limit)])
-async def ats_score(
-    payload: AtsScoreRequest,
-    session: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_user),
-    settings: Settings = Depends(get_settings),
-):
-    resume = await _resume_or_404(session, payload.resume_id, user)
-    try:
-        result = await ai_service.ats_score(resume, payload.text, settings)
-    except Exception as exc:
-        raise _map_ai_error(exc) from exc
-
-    return {"success": True, **result.model_dump()}
-
-
 @router.post("/review", dependencies=[Depends(ai_rate_limit)])
 async def review(
     payload: ReviewRequest,
@@ -74,40 +55,6 @@ async def review(
     resume = payload.resume if payload.resume else stored
     try:
         result = await ai_service.review_resume(resume, payload.text, settings)
-    except Exception as exc:
-        raise _map_ai_error(exc) from exc
-
-    return {"success": True, **result.model_dump()}
-
-
-@router.post("/suggest", dependencies=[Depends(ai_rate_limit)])
-async def suggest(
-    payload: SuggestRequest,
-    session: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_user),
-    settings: Settings = Depends(get_settings),
-):
-    resume = await _resume_or_404(session, payload.resume_id, user)
-    try:
-        result = await ai_service.suggest_section(
-            resume, payload.section, payload.job_description, settings
-        )
-    except Exception as exc:
-        raise _map_ai_error(exc) from exc
-
-    return {"success": True, **result.model_dump()}
-
-
-@router.post("/summary", dependencies=[Depends(ai_rate_limit)])
-async def summary(
-    payload: SummaryRequest,
-    session: AsyncSession = Depends(get_db),
-    user: User = Depends(get_current_user),
-    settings: Settings = Depends(get_settings),
-):
-    resume = await _resume_or_404(session, payload.resume_id, user)
-    try:
-        result = await ai_service.generate_summary(resume, payload.job_description, settings)
     except Exception as exc:
         raise _map_ai_error(exc) from exc
 

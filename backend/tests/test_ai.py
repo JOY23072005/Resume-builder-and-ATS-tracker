@@ -42,9 +42,7 @@ def test_ai_endpoints_require_configuration(client):
     _login(client)
     resume = _resume(client)
 
-    response = client.post(
-        "/ai/summary", json={"resume_id": resume["id"]}
-    )
+    response = client.post("/ai/review", json={"resume_id": resume["id"], "text": "jd"})
     assert response.status_code == 503
     assert response.json() == {"success": False, "message": "AI service is not configured"}
 
@@ -54,10 +52,10 @@ def test_ai_endpoints_are_rate_limited(client, app):
     resume = _resume(client)
     app.state.ai_rate_limiter = SlidingWindowRateLimiter(max_requests=1, window_seconds=60)
 
-    first = client.post("/ai/summary", json={"resume_id": resume["id"]})
+    first = client.post("/ai/review", json={"resume_id": resume["id"], "text": "jd"})
     assert first.status_code == 503
 
-    second = client.post("/ai/summary", json={"resume_id": resume["id"]})
+    second = client.post("/ai/review", json={"resume_id": resume["id"], "text": "jd"})
     assert second.status_code == 429
     assert second.json() == {
         "success": False,
@@ -66,34 +64,8 @@ def test_ai_endpoints_are_rate_limited(client, app):
 
 
 def test_ai_endpoints_require_auth(client):
-    assert client.post("/ai/ats-score", json={"resume_id": "x", "text": "jd"}).status_code == 401
     assert client.post("/ai/review", json={"resume_id": "x", "text": "jd"}).status_code == 401
     assert client.post("/ai/parse-jd", json={"text": "jd"}).status_code == 401
-
-
-def test_ats_score(client, monkeypatch):
-    _login(client)
-    resume = _resume(client)
-
-    async def fake_json(prompt, settings):
-        assert "RESUME" in prompt
-        return {
-            "score": 140,
-            "matched_keywords": ["Python", "FastAPI", ""],
-            "missing_keywords": ["Kubernetes"],
-            "suggestions": ["Add metrics", "Mention testing"],
-        }
-
-    monkeypatch.setattr(ai_client, "generate_json", fake_json)
-    response = client.post(
-        "/ai/ats-score", json={"resume_id": resume["id"], "text": "Python FastAPI Kubernetes"}
-    )
-    assert response.status_code == 200
-    body = response.json()
-    assert body["score"] == 100
-    assert body["matched_keywords"] == ["Python", "FastAPI"]
-    assert body["missing_keywords"] == ["Kubernetes"]
-    assert len(body["suggestions"]) == 2
 
 
 def test_resume_review(client, monkeypatch):
@@ -187,45 +159,13 @@ def test_resume_review(client, monkeypatch):
     assert "Draft summary from the client" in prompts_seen[0]
 
 
-@pytest.mark.parametrize("section", ["experience", "projects", "skills"])
-def test_suggestions(client, monkeypatch, section):
-    _login(client)
-    resume = _resume(client)
-
-    async def fake_json(prompt, settings):
-        assert section in prompt
-        return {"suggestions": ["Rewrote bullet one", "Rewrote bullet two"]}
-
-    monkeypatch.setattr(ai_client, "generate_json", fake_json)
-    response = client.post(
-        "/ai/suggest",
-        json={"resume_id": resume["id"], "section": section, "job_description": "APIs"},
-    )
-    assert response.status_code == 200
-    assert response.json()["section"] == section
-    assert len(response.json()["suggestions"]) == 2
-
-
-def test_summary(client, monkeypatch):
-    _login(client)
-    resume = _resume(client)
-
-    async def fake_json(prompt, settings):
-        return {"summary": "Backend engineer who ships reliable APIs."}
-
-    monkeypatch.setattr(ai_client, "generate_json", fake_json)
-    response = client.post("/ai/summary", json={"resume_id": resume["id"]})
-    assert response.status_code == 200
-    assert response.json()["summary"].startswith("Backend engineer")
-
-
 def test_ai_endpoints_reject_foreign_resume(client, monkeypatch):
     _login(client, email="owner@example.com")
     resume = _resume(client)
     client.post("/auth/logout")
 
     _login(client, email="intruder@example.com")
-    response = client.post("/ai/summary", json={"resume_id": resume["id"]})
+    response = client.post("/ai/review", json={"resume_id": resume["id"], "text": "jd"})
     assert response.status_code == 404
 
 
@@ -237,7 +177,7 @@ def test_ai_provider_errors_are_mapped(client, monkeypatch):
         raise ai_client.AIProviderError("AI provider request failed")
 
     monkeypatch.setattr(ai_client, "generate_json", fake_json)
-    response = client.post("/ai/summary", json={"resume_id": resume["id"]})
+    response = client.post("/ai/review", json={"resume_id": resume["id"], "text": "jd"})
     assert response.status_code == 502
     assert response.json()["message"] == "AI provider request failed"
 

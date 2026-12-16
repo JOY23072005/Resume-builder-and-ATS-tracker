@@ -39,10 +39,7 @@
 All AI endpoints live in the same FastAPI service and call Gemini synchronously
 (no background job queue):
 
-- `POST /ai/ats-score` - ATS score, matched/missing keywords, suggestions
-- `POST /ai/review` - match score breakdown + per-bullet/paragraph fixes with score boosts
-- `POST /ai/suggest` - section-specific bullet suggestions
-- `POST /ai/summary` - professional summary generation
+- `POST /ai/review` - ATS match score breakdown + per-bullet/paragraph fixes with score boosts
 - `POST /ai/parse-resume` - PDF / DOCX / LaTeX resume parsing and section detection
 - `POST /ai/parse-jd` - structured job-description extraction
 
@@ -190,10 +187,7 @@ are rejected with `422`.
 
 | Method | Endpoint |
 | ------ | -------- |
-| POST | `/ai/ats-score` (auth) |
 | POST | `/ai/review` (auth) |
-| POST | `/ai/suggest` (auth) |
-| POST | `/ai/summary` (auth) |
 | POST | `/ai/parse-resume` (auth, multipart `file`) |
 | POST | `/ai/parse-jd` (auth) |
 

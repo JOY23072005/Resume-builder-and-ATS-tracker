@@ -3,18 +3,14 @@
 from app import prompts
 from app.core.config import Settings
 from app.schemas.ai import (
-    AtsScoreResponse,
     EducationMatch,
     HardSkillsMatch,
     JobDescription,
     JobTitleMatch,
     ResumeFix,
     ReviewResponse,
-    SuggestionResponse,
-    SummaryResponse,
 )
 from app.services.ai import client
-from app.services.ai.client import AIProviderError
 
 MAX_REVIEW_FIXES = 10
 MIN_FIX_BOOST = 1
@@ -176,23 +172,6 @@ def _build_fixes(raw_fixes: object, targets: list[dict]) -> list[ResumeFix]:
     return fixes[:MAX_REVIEW_FIXES]
 
 
-async def ats_score(resume: dict, job_description: str, settings: Settings) -> AtsScoreResponse:
-    payload = await client.generate_json(prompts.ats_prompt(resume, job_description), settings)
-
-    try:
-        score = int(float(payload.get("score", 0)))
-    except (TypeError, ValueError):
-        score = 0
-    score = max(0, min(100, score))
-
-    return AtsScoreResponse(
-        score=score,
-        matched_keywords=_as_string_list(payload.get("matched_keywords")),
-        missing_keywords=_as_string_list(payload.get("missing_keywords")),
-        suggestions=_as_string_list(payload.get("suggestions"), limit=5),
-    )
-
-
 async def review_resume(
     resume: dict, job_description: str, settings: Settings
 ) -> ReviewResponse:
@@ -227,30 +206,6 @@ async def review_resume(
         ),
         fixes=_build_fixes(payload.get("fixes"), targets),
     )
-
-
-async def suggest_section(
-    resume: dict, section: str, job_description: str | None, settings: Settings
-) -> SuggestionResponse:
-    payload = await client.generate_json(
-        prompts.suggestion_prompt(resume, section, job_description), settings
-    )
-    suggestions = _as_string_list(payload.get("suggestions"), limit=5)
-    if not suggestions:
-        raise AIProviderError("AI returned no suggestions")
-    return SuggestionResponse(section=section, suggestions=suggestions)
-
-
-async def generate_summary(
-    resume: dict, job_description: str | None, settings: Settings
-) -> SummaryResponse:
-    payload = await client.generate_json(
-        prompts.summary_prompt(resume, job_description), settings
-    )
-    summary = str(payload.get("summary", "")).strip()
-    if not summary:
-        raise AIProviderError("AI returned no summary")
-    return SummaryResponse(summary=summary)
 
 
 async def parse_job_description(text: str, settings: Settings) -> JobDescription:
