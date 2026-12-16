@@ -9,31 +9,32 @@ export default function AchievementsSection({ resumeData, setResumeData }) {
   const addAchievement = () => addItem({ id: crypto.randomUUID(), title: "" });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <DragDropProvider onDragEnd={handleDragEnd}>
-        <div className="space-y-4">
+        <div className="space-y-3">
           {achievements.map((ach, index) => (
             <SortableCardShell key={ach.id} id={ach.id} index={index} label={`Achievement #${index + 1}`}>
-              <input
-                className="border p-2 w-full rounded"
-                placeholder="Achievement Title (e.g., Hackathon Winner, Open Source Contributor)"
-                value={ach.title || ""}
-                onChange={(e) => updateItem(index, "title", e.target.value)}
-              />
-              <button
-                type="button"
-                className="text-red-500 rounded-md p-2 hover:bg-red-500/10 block pt-1 text-sm font-medium transition-colors"
-                onClick={() => removeItem(index)}
-              >
-                Remove
-              </button>
+              <label className="block">
+                <span className="field-label">Title</span>
+                <input
+                  className="field"
+                  placeholder="Hackathon winner, open source contributor…"
+                  value={ach.title || ""}
+                  onChange={(e) => updateItem(index, "title", e.target.value)}
+                />
+              </label>
+              <div className="border-t border-border pt-2">
+                <button type="button" className="btn-remove" onClick={() => removeItem(index)}>
+                  Remove achievement
+                </button>
+              </div>
             </SortableCardShell>
           ))}
         </div>
       </DragDropProvider>
 
-      <button type="button" className="bg-primary text-white px-4 py-2 rounded-xl transition hover:opacity-90 font-medium" onClick={addAchievement}>
-        + Add Achievement
+      <button type="button" className="btn-add" onClick={addAchievement}>
+        + Add achievement
       </button>
     </div>
   );

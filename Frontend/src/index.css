@@ -169,6 +169,36 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  /* Shared editor form scale: 14px fields, 10px labels and compact buttons so
+     the resume form matches the AI studio and sidebar instead of dominating. */
+  .field {
+    @apply w-full rounded-lg border border-border bg-card/40 px-3 py-2 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary/50 focus:bg-card focus:ring-2 focus:ring-primary/10 disabled:opacity-50;
+  }
+
+  .field-label {
+    @apply mb-1 block text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground;
+  }
+
+  .entry-card {
+    @apply relative space-y-3 rounded-2xl border border-border bg-surface/30 p-4;
+  }
+
+  .entry-card-header {
+    @apply mb-1 flex items-center gap-2 border-b border-border pb-2;
+  }
+
+  .btn-add {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-[11px] font-bold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-border px-3.5 py-2 text-[11px] font-bold transition hover:border-primary/40 disabled:opacity-60;
+  }
+
+  .btn-remove {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold text-red-500 transition hover:bg-red-500/10;
+  }
 }
 
 @layer utilities {
