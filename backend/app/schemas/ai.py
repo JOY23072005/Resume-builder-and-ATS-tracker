@@ -53,18 +53,25 @@ class ResumeFix(BaseModel):
 
 class ReviewResponse(BaseModel):
     score: int
+    potential_score: int = 0
+    ceiling: int = 0
     summary: str = ""
     job_title: JobTitleMatch = Field(default_factory=JobTitleMatch)
     education: EducationMatch = Field(default_factory=EducationMatch)
     skills: HardSkillsMatch = Field(default_factory=HardSkillsMatch)
     fixes: list[ResumeFix] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+    breakdown: dict[str, float] = Field(default_factory=dict)
 
 
 class JobDescription(BaseModel):
     title: str | None = None
     company: str | None = None
     requirements: list[str] = Field(default_factory=list)
+    required_skills: list[str] = Field(default_factory=list)
+    preferred_skills: list[str] = Field(default_factory=list)
     keywords: list[str] = Field(default_factory=list)
+    education: str = "none"
 
 
 class ParseResumeResponse(BaseModel):

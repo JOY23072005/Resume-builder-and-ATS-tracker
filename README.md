@@ -107,7 +107,7 @@ bundled project CA. There is no database container in the default Docker stack.
 backend/
   app/
     main.py                 # FastAPI app factory, CORS, lifespan
-    prompts.py              # all AI prompt text (edit here to tune AI behaviour)
+    prompts.py              # AI prompts + deterministic ATS scoring/fix validation
     core/                   # config, async DB, security, errors, logging
     models/                 # User, Resume, ResumeData, OtpCode
     schemas/                # Pydantic request/response models
@@ -262,8 +262,13 @@ BREVO_VALIDATE_SENDER=true
 
 OTP_EXPIRY_MINUTES=10
 
+# GEMINI_MODEL accepts a comma-separated list; models are tried in order.
+# GROQ_* is the final fallback when every Gemini model fails.
 GEMINI_API_KEY=
-GEMINI_MODEL=gemini-2.0-flash
+GEMINI_MODEL=gemini-2.0-flash,gemini-2.5-flash-lite
+GROQ_API_KEY=
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_BASE_URL=https://api.groq.com/openai/v1
 AI_RATE_LIMIT=30
 AI_RATE_WINDOW_SECONDS=60
 

@@ -12,10 +12,6 @@ from app.schemas.ai import (
 )
 from app.services.ai import client
 
-MAX_REVIEW_FIXES = 10
-MIN_FIX_BOOST = 1
-MAX_FIX_BOOST = 15
-
 
 def _as_string_list(value: object, limit: int = 10) -> list[str]:
     if not isinstance(value, list):
@@ -29,22 +25,6 @@ def _as_dict(value: object) -> dict:
 
 def _as_text(value: object) -> str:
     return str(value).strip() if value is not None else ""
-
-
-def _as_bool(value: object) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.strip().lower() in {"true", "yes", "1", "matched"}
-    return bool(value)
-
-
-def _as_int(value: object, low: int, high: int, default: int = 0) -> int:
-    try:
-        number = int(float(value))
-    except (TypeError, ValueError):
-        number = default
-    return max(low, min(high, number))
 
 
 def _review_targets(resume: dict) -> list[dict]:
@@ -126,96 +106,91 @@ def _current_education(resume: dict) -> str:
     return ""
 
 
-def _build_fixes(raw_fixes: object, targets: list[dict]) -> list[ResumeFix]:
-    if not isinstance(raw_fixes, list):
-        return []
-
+def _enrich_fixes(raw_fixes: object, targets: list[dict]) -> list[ResumeFix]:
     targets_by_id = {target["id"]: target for target in targets}
-    fixes_by_target: dict[str, ResumeFix] = {}
+    fixes: list[ResumeFix] = []
+    if not isinstance(raw_fixes, list):
+        return fixes
 
     for raw in raw_fixes:
         if not isinstance(raw, dict):
             continue
-        target_id = _as_text(raw.get("target"))
-        target = targets_by_id.get(target_id)
-        if target is None or target_id in fixes_by_target:
+        target = targets_by_id.get(_as_text(raw.get("target")))
+        if target is None:
             continue
-        suggestion = _as_text(raw.get("suggestion"))
-        if not suggestion or suggestion == target["text"].strip():
-            continue
-        fixes_by_target[target_id] = ResumeFix(
-            id=target_id,
-            section=target["section"],
-            section_label=target["section_label"],
-            item_index=target["item_index"],
-            field=target["field"],
-            point_index=target["point_index"],
-            label=target["label"],
-            original=target["text"],
-            suggestion=suggestion,
-            reason=_as_text(raw.get("reason")),
-            boost=_as_int(
-                raw.get("boost"),
-                MIN_FIX_BOOST,
-                MAX_FIX_BOOST,
-                default=5,
-            ),
+        fixes.append(
+            ResumeFix(
+                id=target["id"],
+                section=target["section"],
+                section_label=target["section_label"],
+                item_index=target["item_index"],
+                field=target["field"],
+                point_index=target["point_index"],
+                label=target["label"],
+                original=target["text"],
+                suggestion=_as_text(raw.get("suggestion")),
+                reason=_as_text(raw.get("reason")),
+                boost=max(0, int(raw.get("boost") or 0)),
+            )
         )
-
-    # Keep the fixes in resume order (summary, then each section bullet by bullet)
-    # instead of trusting the order the model returned.
-    fixes = [
-        fixes_by_target[target["id"]]
-        for target in targets
-        if target["id"] in fixes_by_target
-    ]
-    return fixes[:MAX_REVIEW_FIXES]
+    return fixes
 
 
 async def review_resume(
     resume: dict, job_description: str, settings: Settings
 ) -> ReviewResponse:
-    targets = _review_targets(resume)
-    payload = await client.generate_json(
-        prompts.review_prompt(resume, job_description, targets), settings
+    jd_raw = await client.generate_json(
+        prompts.job_description_prompt(job_description),
+        settings,
+        config=prompts.JD_CONFIG,
     )
+    jd = prompts.parse_jd(jd_raw, job_description)
 
-    job_title = _as_dict(payload.get("job_title"))
-    education = _as_dict(payload.get("education"))
-    skills = _as_dict(payload.get("skills"))
+    targets = _review_targets(resume)
+    prompt = prompts.review_prompt(resume, jd, targets)
+    raw = (
+        await client.generate_json(prompt, settings, config=prompts.REVIEW_CONFIG)
+        if prompt
+        else {}
+    )
+    result = prompts.build_review(resume, jd, targets, raw)
+
+    job_title = dict(result.get("job_title") or {})
+    if not job_title.get("current"):
+        job_title["current"] = _current_title(resume)
+
+    education = dict(result.get("education") or {})
+    if _current_education(resume):
+        education["current"] = _current_education(resume)
 
     return ReviewResponse(
-        score=_as_int(payload.get("score"), 0, 100),
-        summary=_as_text(payload.get("summary")),
-        job_title=JobTitleMatch(
-            matched=_as_bool(job_title.get("matched")),
-            current=_as_text(job_title.get("current")) or _current_title(resume),
-            expected=_as_text(job_title.get("expected")),
-            note=_as_text(job_title.get("note")),
-        ),
-        education=EducationMatch(
-            matched=_as_bool(education.get("matched")),
-            current=_as_text(education.get("current")) or _current_education(resume),
-            expected=_as_text(education.get("expected")),
-            note=_as_text(education.get("note")),
-        ),
-        skills=HardSkillsMatch(
-            matched=_as_bool(skills.get("matched")),
-            matched_keywords=_as_string_list(skills.get("matched_keywords")),
-            missing_keywords=_as_string_list(skills.get("missing_keywords")),
-        ),
-        fixes=_build_fixes(payload.get("fixes"), targets),
+        score=int(result.get("score") or 0),
+        potential_score=int(result.get("potential_score") or 0),
+        ceiling=int(result.get("ceiling") or 0),
+        summary=_as_text(result.get("summary")),
+        job_title=JobTitleMatch(**job_title),
+        education=EducationMatch(**education),
+        skills=HardSkillsMatch(**(result.get("skills") or {})),
+        fixes=_enrich_fixes(result.get("fixes"), targets),
+        gaps=_as_string_list(result.get("gaps"), limit=10),
+        breakdown=result.get("breakdown") or {},
     )
 
 
 async def parse_job_description(text: str, settings: Settings) -> JobDescription:
-    payload = await client.generate_json(prompts.job_description_prompt(text), settings)
+    raw = await client.generate_json(
+        prompts.job_description_prompt(text),
+        settings,
+        config=prompts.JD_CONFIG,
+    )
+    jd = prompts.parse_jd(raw, text)
 
-    title = payload.get("title")
-    company = payload.get("company")
     return JobDescription(
-        title=str(title).strip() if title else None,
-        company=str(company).strip() if company else None,
-        requirements=_as_string_list(payload.get("requirements"), limit=30),
-        keywords=_as_string_list(payload.get("keywords"), limit=30),
+        title=_as_text(jd.get("title")) or None,
+        company=_as_text(jd.get("company")) or None,
+        requirements=_as_string_list(jd.get("requirements"), limit=30),
+        required_skills=[skill["name"] for skill in jd.get("required_skills") or []],
+        preferred_skills=[skill["name"] for skill in jd.get("preferred_skills") or []],
+        keywords=_as_string_list(jd.get("keywords"), limit=30),
+        education=_as_text(jd.get("education")) or "none",
     )

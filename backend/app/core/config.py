@@ -60,10 +60,20 @@ class Settings(BaseSettings):
     email_from_name: str = "RAI Resume Builder"
 
     # AI
+    # GEMINI_MODEL accepts a comma-separated list; models are tried in order.
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-2.0-flash"
+    # Independent fallback used when every Gemini model fails.
+    groq_api_key: str | None = None
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_base_url: str = "https://api.groq.com/openai/v1"
     ai_rate_limit: int = 30
     ai_rate_window_seconds: int = 60
+
+    @property
+    def gemini_models(self) -> list[str]:
+        models = [model.strip() for model in (self.gemini_model or "").split(",") if model.strip()]
+        return models or ["gemini-2.0-flash"]
 
     # Job matching (public job boards, cached per process)
     jobs_timeout_seconds: float = 8.0

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Check, Sparkles, WandSparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Loader2, Sparkles, WandSparkles, X } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { reviewResume } from "../../services/ai.service";
@@ -7,6 +7,25 @@ import ScoreRing from "../ui/ScoreRing";
 
 const PRIMARY_BTN =
   "inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-[11px] font-bold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60";
+
+const LOADING_STEPS = [
+  {
+    label: "Reading the job description",
+    hint: "Pulling out required and preferred skills",
+  },
+  {
+    label: "Matching title & education",
+    hint: "Comparing title words and degree level",
+  },
+  {
+    label: "Reviewing every bullet & paragraph",
+    hint: "Flagging weak verbs, buzzwords and long lines",
+  },
+  {
+    label: "Scoring & drafting safe rewrites",
+    hint: "Measuring each fix with the real scorer",
+  },
+];
 
 function applyFixes(data, fixes) {
   const next = JSON.parse(JSON.stringify(data || {}));
@@ -67,6 +86,72 @@ function DetailLine({ label, value }) {
   );
 }
 
+function ReviewLoader() {
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setStep((current) => Math.min(current + 1, LOADING_STEPS.length - 1));
+    }, 1800);
+    return () => clearInterval(timer);
+  }, []);
+
+  const active = LOADING_STEPS[step];
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="rounded-2xl border border-border bg-surface/50 p-4"
+    >
+      <div className="flex items-center gap-3">
+        <span className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+          <span className="absolute inset-0 animate-ping rounded-full bg-primary/15" />
+          <Sparkles size={15} className="relative animate-pulse" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-xs font-extrabold">{active.label}…</p>
+          <p className="mt-0.5 text-[10px] text-muted-foreground">
+            {active.hint}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-border">
+        <span className="ai-progress block h-full w-1/3 rounded-full bg-primary" />
+      </div>
+
+      <ol className="mt-3 space-y-1.5">
+        {LOADING_STEPS.map((item, index) => {
+          const done = index < step;
+          const current = index === step;
+          return (
+            <li
+              key={item.label}
+              className={`flex items-center gap-2 text-[10px] transition-colors ${
+                done
+                  ? "font-semibold text-primary"
+                  : current
+                    ? "font-bold text-foreground"
+                    : "text-muted-foreground/70"
+              }`}
+            >
+              {done ? (
+                <Check size={11} />
+              ) : current ? (
+                <Loader2 size={11} className="animate-spin" />
+              ) : (
+                <span className="h-1.5 w-1.5 rounded-full bg-current opacity-40" />
+              )}
+              {item.label}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 export default function AiStudio({ resumeId, resumeData, setResumeData }) {
   const [jobDescription, setJobDescription] = useState("");
   const [loading, setLoading] = useState(false);
@@ -87,6 +172,12 @@ export default function AiStudio({ resumeId, resumeData, setResumeData }) {
   const displayScore = review
     ? Math.min(100, (review.score || 0) + boostEarned)
     : 0;
+  const potentialScore = review
+    ? Math.min(100, review.potential_score || review.score || 0)
+    : 0;
+  const ceiling =
+    review && review.ceiling > potentialScore ? review.ceiling : 0;
+  const gaps = review?.gaps || [];
 
   const runReview = async () => {
     if (!jobDescription.trim()) {
@@ -185,7 +276,11 @@ export default function AiStudio({ resumeId, resumeData, setResumeData }) {
             disabled={loading}
             className={PRIMARY_BTN}
           >
-            <WandSparkles size={13} />
+            {loading ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <WandSparkles size={13} />
+            )}
             {loading ? "Scoring…" : "Score & suggest fixes"}
           </button>
           <span className="text-[10px] text-muted-foreground">
@@ -193,7 +288,9 @@ export default function AiStudio({ resumeId, resumeData, setResumeData }) {
           </span>
         </div>
 
-        {review ? (
+        {loading ? (
+          <ReviewLoader />
+        ) : review ? (
           <div className="space-y-4">
             <div className="flex items-center gap-4 rounded-2xl bg-surface/50 p-4">
               <ScoreRing
@@ -211,12 +308,24 @@ export default function AiStudio({ resumeId, resumeData, setResumeData }) {
                     {review.summary}
                   </p>
                 )}
-                {boostEarned > 0 && (
-                  <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
-                    <Sparkles size={10} />
-                    +{boostEarned} pts from applied fixes
-                  </p>
-                )}
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {boostEarned > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                      <Sparkles size={10} />
+                      +{boostEarned} pts from applied fixes
+                    </span>
+                  )}
+                  {potentialScore > displayScore && (
+                    <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                      Up to {potentialScore} with all fixes
+                    </span>
+                  )}
+                  {ceiling > potentialScore && (
+                    <span className="rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                      Rewording ceiling {ceiling}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -290,10 +399,29 @@ export default function AiStudio({ resumeId, resumeData, setResumeData }) {
               </MatchBlock>
             </div>
 
+            {gaps.length > 0 && (
+              <div className="rounded-2xl border border-border bg-surface/40 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                  What&apos;s holding it back
+                </p>
+                <ul className="mt-1.5 space-y-1">
+                  {gaps.map((gap) => (
+                    <li
+                      key={gap}
+                      className="flex gap-1.5 text-[11px] leading-relaxed text-muted-foreground"
+                    >
+                      <span className="mt-1 h-1 w-1 shrink-0 rounded-full bg-muted-foreground/50" />
+                      {gap}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-                  Suggested fixes ({pendingFixes.length})
+                  Suggested fixes ({visibleFixes.length})
                 </p>
                 {pendingFixes.length > 0 && (
                   <button

@@ -226,6 +226,19 @@
     background-size: 200% 100%;
     animation: rai-shimmer 2.4s linear infinite;
   }
+
+  .ai-progress {
+    animation: rai-progress 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes rai-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
 }
 
 @keyframes rai-rise {
@@ -273,7 +286,8 @@
   .animate-float,
   .animate-float-delayed,
   .animate-marquee,
-  .animate-shimmer {
+  .animate-shimmer,
+  .ai-progress {
     animation: none !important;
   }
   html {
