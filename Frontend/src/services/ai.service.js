@@ -6,39 +6,15 @@ const fail = (error, fallback) => {
   throw error;
 };
 
-export const scoreResume = async (resumeId, text) => {
+export const reviewResume = async (resumeId, text, resume = null) => {
   try {
-    const res = await api.post("/ai/ats-score", {
+    const res = await api.post("/ai/review", {
       resume_id: resumeId,
       text,
+      ...(resume ? { resume } : {}),
     });
     return res.data;
   } catch (error) {
-    return fail(error, "Could not score the resume");
-  }
-};
-
-export const suggestSection = async (resumeId, section, jobDescription = "") => {
-  try {
-    const res = await api.post("/ai/suggest", {
-      resume_id: resumeId,
-      section,
-      job_description: jobDescription || null,
-    });
-    return res.data;
-  } catch (error) {
-    return fail(error, "Could not generate suggestions");
-  }
-};
-
-export const generateSummary = async (resumeId, jobDescription = "") => {
-  try {
-    const res = await api.post("/ai/summary", {
-      resume_id: resumeId,
-      job_description: jobDescription || null,
-    });
-    return res.data;
-  } catch (error) {
-    return fail(error, "Could not generate a summary");
+    return fail(error, "Could not score and suggest fixes");
   }
 };

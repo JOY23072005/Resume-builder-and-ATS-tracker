@@ -67,6 +67,7 @@ def test_ai_endpoints_are_rate_limited(client, app):
 
 def test_ai_endpoints_require_auth(client):
     assert client.post("/ai/ats-score", json={"resume_id": "x", "text": "jd"}).status_code == 401
+    assert client.post("/ai/review", json={"resume_id": "x", "text": "jd"}).status_code == 401
     assert client.post("/ai/parse-jd", json={"text": "jd"}).status_code == 401
 
 
@@ -93,6 +94,97 @@ def test_ats_score(client, monkeypatch):
     assert body["matched_keywords"] == ["Python", "FastAPI"]
     assert body["missing_keywords"] == ["Kubernetes"]
     assert len(body["suggestions"]) == 2
+
+
+def test_resume_review(client, monkeypatch):
+    _login(client)
+    resume = _resume(client)
+    prompts_seen = []
+
+    async def fake_json(prompt, settings):
+        prompts_seen.append(prompt)
+        return {
+            "score": 72,
+            "summary": "Good match with room to sharpen impact.",
+            "job_title": {
+                "matched": True,
+                "current": "Engineer",
+                "expected": "Senior Engineer",
+                "note": "Close title match",
+            },
+            "education": {
+                "matched": False,
+                "current": "BSc",
+                "expected": "MSc preferred",
+                "note": "Degree level differs",
+            },
+            "skills": {
+                "matched": True,
+                "matched_keywords": ["Python", "FastAPI"],
+                "missing_keywords": ["Kubernetes", "Docker"],
+            },
+            "fixes": [
+                {
+                    "target": "basics.summary",
+                    "suggestion": "Engineer who ships reliable APIs.",
+                    "reason": "Tightens the summary",
+                    "boost": 3,
+                },
+                {
+                    "target": "experience[0].points[0]",
+                    "suggestion": "Built FastAPI services with solid test coverage.",
+                    "reason": "Leads with the framework keyword",
+                    "boost": 40,
+                },
+                {
+                    "target": "experience[0].points[0]",
+                    "suggestion": "Duplicate target should be ignored",
+                    "boost": 5,
+                },
+                {
+                    "target": "experience[9].points[0]",
+                    "suggestion": "Unknown target should be ignored",
+                    "boost": 5,
+                },
+            ],
+        }
+
+    monkeypatch.setattr(ai_client, "generate_json", fake_json)
+    draft = {
+        **RESUME_PAYLOAD,
+        "basics": {"name": "Jane Doe", "summary": "Draft summary from the client"},
+    }
+    response = client.post(
+        "/ai/review",
+        json={
+            "resume_id": resume["id"],
+            "text": "Senior role: Python, FastAPI, Kubernetes",
+            "resume": draft,
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["success"] is True
+    assert body["score"] == 72
+    assert body["job_title"]["matched"] is True
+    assert body["education"]["matched"] is False
+    assert body["skills"]["missing_keywords"] == ["Kubernetes", "Docker"]
+
+    # Fixes stay in resume order; duplicates and unknown targets are dropped,
+    # originals come from the resume, and boosts are clamped to 1-15.
+    assert [fix["id"] for fix in body["fixes"]] == [
+        "basics.summary",
+        "experience[0].points[0]",
+    ]
+    summary_fix, bullet_fix = body["fixes"]
+    assert summary_fix["original"] == "Draft summary from the client"
+    assert summary_fix["boost"] == 3
+    assert bullet_fix["original"] == "Built APIs"
+    assert bullet_fix["suggestion"] == "Built FastAPI services with solid test coverage."
+    assert bullet_fix["boost"] == 15
+
+    assert "experience[0].points[0]" in prompts_seen[0]
+    assert "Draft summary from the client" in prompts_seen[0]
 
 
 @pytest.mark.parametrize("section", ["experience", "projects", "skills"])

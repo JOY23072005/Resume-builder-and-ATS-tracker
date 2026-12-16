@@ -12,6 +12,7 @@ from app.schemas.ai import (
     AtsScoreRequest,
     JobDescriptionRequest,
     ParseResumeResponse,
+    ReviewRequest,
     SuggestRequest,
     SummaryRequest,
 )
@@ -56,6 +57,23 @@ async def ats_score(
     resume = await _resume_or_404(session, payload.resume_id, user)
     try:
         result = await ai_service.ats_score(resume, payload.text, settings)
+    except Exception as exc:
+        raise _map_ai_error(exc) from exc
+
+    return {"success": True, **result.model_dump()}
+
+
+@router.post("/review", dependencies=[Depends(ai_rate_limit)])
+async def review(
+    payload: ReviewRequest,
+    session: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
+):
+    stored = await _resume_or_404(session, payload.resume_id, user)
+    resume = payload.resume if payload.resume else stored
+    try:
+        result = await ai_service.review_resume(resume, payload.text, settings)
     except Exception as exc:
         raise _map_ai_error(exc) from exc
 

@@ -40,6 +40,7 @@ All AI endpoints live in the same FastAPI service and call Gemini synchronously
 (no background job queue):
 
 - `POST /ai/ats-score` - ATS score, matched/missing keywords, suggestions
+- `POST /ai/review` - match score breakdown + per-bullet/paragraph fixes with score boosts
 - `POST /ai/suggest` - section-specific bullet suggestions
 - `POST /ai/summary` - professional summary generation
 - `POST /ai/parse-resume` - PDF / DOCX / LaTeX resume parsing and section detection
@@ -109,6 +110,7 @@ bundled project CA. There is no database container in the default Docker stack.
 backend/
   app/
     main.py                 # FastAPI app factory, CORS, lifespan
+    prompts.py              # all AI prompt text (edit here to tune AI behaviour)
     core/                   # config, async DB, security, errors, logging
     models/                 # User, Resume, ResumeData, OtpCode
     schemas/                # Pydantic request/response models
@@ -123,7 +125,7 @@ backend/
       jobs_service.py       # live job boards + profile ranking
       google_service.py
       pdf/                  # HTML -> PDF renderer, layout presets, templates
-      ai/                   # Gemini client, prompts, operations
+      ai/                   # Gemini client and operations
       parsers/              # PDF, DOCX, LaTeX resume parsers
     schemas/jobs.py         # job listing + match response models
     templates/resume/       # classic.html, modern.html, minimal.html, _macros.html
@@ -189,6 +191,7 @@ are rejected with `422`.
 | Method | Endpoint |
 | ------ | -------- |
 | POST | `/ai/ats-score` (auth) |
+| POST | `/ai/review` (auth) |
 | POST | `/ai/suggest` (auth) |
 | POST | `/ai/summary` (auth) |
 | POST | `/ai/parse-resume` (auth, multipart `file`) |
